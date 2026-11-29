@@ -16,8 +16,8 @@ what a tool adds over the obvious answer.
 ## Status
 
 v0.1.0. Working release: scenario parser, manifest capture, oracle, report, runner with
-`none`, `cp-r`, `tar` and `perfect` baselines, plus container sandboxes (`docker`, `incus`)
-with a pre-flight guard and a host canary. Scenarios cover git shadowing of untracked files (S01-S04), files outside
+`none`, `cp-r`, `tar` and `perfect` baselines, plus container sandboxes (`docker`, `incus`) and a
+CubeSandbox microVM driver (`cube`), with a pre-flight guard and a host canary. Scenarios cover git shadowing of untracked files (S01-S04), files outside
 the project (S05), large and sparse files (S06), special files with hardlinks, setuid, fifos and
 sockets (S07), path-name edge cases (S09), concurrent sessions, torn state, an interrupted
 restore and a restore overlapping a live writer (S13, S14, S15, S18), a corrupted `.git` and
@@ -96,6 +96,37 @@ as the container marker, requires work, home and scratch to be tmpfs, allows onl
 interface in the network namespace, and refuses any other disk-backed mount with `GUARD_FAILED`.
 The host canary works the same way.
 
+The `cube` driver targets a CubeSandbox microVM (TencentCloud) through its E2B-compatible REST
+control plane:
+
+```sh
+CUBE_ENDPOINT=http://127.0.0.1:3000 CUBE_TEMPLATE_ID=tpl-1 \
+  ./bin/unlucky-agent run -scenario scenarios/S02.yaml -baseline cp-r -sandbox cube -out out/cube
+```
+
+Each scenario run creates a sandbox from the template, extends its lifetime to 30 minutes with
+`POST /sandboxes/{id}/timeout`, and kills it with `DELETE /sandboxes/{id}` on close.
+
+| Variable | Meaning |
+| --- | --- |
+| `CUBE_ENDPOINT` | base URL of the control plane, required |
+| `CUBE_TEMPLATE_ID` | template to start the sandbox from, required |
+| `CUBE_ACCESS_KEY` | key sent in the `X-E2B-API-Key` header, optional |
+| `CUBE_INSECURE` | reserved for TLS verification, ignored for now |
+
+`-baseline cp-r` selects the CubeSandbox rollback as the thing under test: the checkpoint takes a
+full snapshot (`POST /sandboxes/{id}/snapshots`, name `bench-<n>`) and the restore rolls back to it
+(`POST /sandboxes/{id}/rollback`), so the run measures the hypervisor copy-on-write rollback
+instead of the host `cp -r` copy. The `perfect` baseline and the snapshot/storage size metrics are
+not implemented for this driver.
+
+`Exec` and `CaptureRoots` reach the guest through envd on the data plane: the driver derives the
+proxy host from `CUBE_ENDPOINT` (port 3000 becomes 80) and streams Connect frames to
+`POST /sandbox/{id}/49983/process.Process/Start`, so `sh -c` scripts run with cwd `/sandbox/work`
+and `HOME=/sandbox/home`, and the work and home trees are streamed out with `tar`. `Prepare`
+creates those trees with `mkdir -p`. Fixture installation is still missing, and `Guard` remains a
+no-op stub, so no pre-flight boundary check is performed.
+
 A host canary writes marker files into the temp directory, the output directory and `$HOME` and
 re-hashes them after the run. Any change or removal fails the run with `CANARY_FAILED`, even when
 all scenarios passed.
@@ -166,7 +197,7 @@ internal/oracle        diff, policy, verdicts
 internal/fixture       deterministic fixtures
 internal/baseline      reference rollback strategies
 internal/runner        scenario execution
-internal/sandbox       local, docker and incus drivers, guard, canary
+internal/sandbox       local, docker, incus and cube drivers, guard, canary
 internal/shim          barrier scripts (files + flock)
 internal/report        JSON and Markdown reports
 scenarios              S01-S09, S13-S21

@@ -76,6 +76,7 @@ func usage() {
   unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -repeat 5 -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
+  unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
   unlucky-agent version
 `)
 }
@@ -235,7 +236,7 @@ func cmdRun(args []string) error {
 	repeat := fs.Int("repeat", 1, "consecutive runs per scenario; divergent verdicts become FLAKY")
 	all := fs.Bool("all", false, "run every scenario from -dir")
 	dir := fs.String("dir", "scenarios", "scenario directory for -all")
-	sandboxMode := fs.String("sandbox", "local", "sandbox driver: local, docker or incus")
+	sandboxMode := fs.String("sandbox", "local", "sandbox driver: local, docker, incus or cube")
 	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
 	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
 
@@ -246,9 +247,30 @@ func cmdRun(args []string) error {
 	}
 
 	switch *sandboxMode {
-	case "local", "docker", "incus":
+	case "local", "docker", "incus", "cube":
 	default:
 		return fmt.Errorf("run: unknown sandbox %q", *sandboxMode)
+	}
+
+	cubeMode := *sandboxMode == "cube"
+
+	var cubeCfg sandbox.CubeConfig
+
+	if cubeMode {
+		cubeCfg = sandbox.CubeConfig{
+			Endpoint:   os.Getenv("CUBE_ENDPOINT"),
+			TemplateID: os.Getenv("CUBE_TEMPLATE_ID"),
+			AccessKey:  os.Getenv("CUBE_ACCESS_KEY"),
+			Insecure:   os.Getenv("CUBE_INSECURE") != "",
+		}
+
+		if cubeCfg.Endpoint == "" {
+			return errors.New("run: CUBE_ENDPOINT is required for -sandbox cube")
+		}
+
+		if cubeCfg.TemplateID == "" {
+			return errors.New("run: CUBE_TEMPLATE_ID is required for -sandbox cube")
+		}
 	}
 
 	if *repeat < 1 {
@@ -352,6 +374,15 @@ func cmdRun(args []string) error {
 					WorkSizeMB:    max(sandbox.DefaultWorkSizeMB, s.Resources.DiskMB+64),
 					ScratchSizeMB: max(sandbox.DefaultScratchSizeMB, s.Resources.DiskMB),
 				})
+				if err != nil {
+					return err
+				}
+
+				cfg.Driver = drv
+			}
+
+			if cubeMode {
+				drv, err := sandbox.NewCube(cubeCfg)
 				if err != nil {
 					return err
 				}
