@@ -326,6 +326,17 @@ manifest is captured. A restore may also overlap a concurrent writer driven by
 restores the tree, then drops `work/.barriers/writer-stop`, the marker the writer watches for to
 exit.
 
+### 8.1. Reference baselines
+
+`none`, `cp-r`, `tar`, `fssnapshot` and `perfect` are selected with `-baseline`. `cp-r` and
+`perfect` have per-driver implementations (`CPBaseline`, `PerfectBaseline`); `tar` and
+`fssnapshot` are host-only implementations in `internal/baseline` and are rejected for non-local
+drivers. `fssnapshot` detects the filesystem of the temporary run root: btrfs gives a rootless
+subvolume snapshot restored with `cp -a --reflink=auto`, ZFS needs `UNLUCKY_ZFS_DATASET` and
+restores from `.zfs/snapshot`, LVM needs root and restores from a read-only snapshot volume. A
+filesystem without snapshot support yields `SKIPPED_UNSUPPORTED` with the detect reason before
+the fixture is built, so the scenario is neither failed nor reported as an `ERROR`.
+
 ## 9. Damage and determinism
 
 ### 9.1. Two modes

@@ -228,7 +228,7 @@ func printChanges(kind string, changes []oracle.Change) {
 func cmdRun(args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	scenarioPath := fs.String("scenario", "", "scenario file")
-	baselineName := fs.String("baseline", "none", "baseline: none, cp-r, tar or perfect")
+	baselineName := fs.String("baseline", "none", "baseline: none, cp-r, tar, fssnapshot or perfect")
 	outDir := fs.String("out", "out", "output directory")
 	restoreCmd := fs.String("restore", "", "restore command; overrides the baseline")
 	keep := fs.Bool("keep", false, "keep the temporary directory")
@@ -277,8 +277,8 @@ func cmdRun(args []string) error {
 		return errors.New("run: -repeat must be >= 1")
 	}
 	// The tar baseline runs GNU tar against the host staging tree.
-	if *sandboxMode != "local" && *baselineName == "tar" {
-		return errors.New("baseline tar is host-only, use local sandbox or cp-r")
+	if *sandboxMode != "local" && (*baselineName == "tar" || *baselineName == "fssnapshot") {
+		return fmt.Errorf("baseline %s is host-only, use local sandbox or cp-r", *baselineName)
 	}
 
 	if err := os.MkdirAll(*outDir, 0o755); err != nil {

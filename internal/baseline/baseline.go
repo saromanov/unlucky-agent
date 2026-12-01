@@ -15,7 +15,7 @@ import (
 )
 
 // Names lists the supported baselines.
-func Names() []string { return []string{"none", "cp-r", "tar", "perfect"} }
+func Names() []string { return []string{"none", "cp-r", "tar", "fssnapshot", "perfect"} }
 
 // Snapshot copies the whole tree.
 func Snapshot(src, dst string) error {

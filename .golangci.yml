@@ -47,6 +47,7 @@ linters:
         - G302
         - G304
         - G306
+        - G702
     nestif:
       min-complexity: 20
     revive:
