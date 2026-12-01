@@ -138,8 +138,8 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	// The tar baseline runs GNU tar on the host staging tree; the container
 	// driver has its own cp-r implementation.
-	if cfg.Baseline == "tar" && cfg.Driver != nil && cfg.Driver.Name() != "local" {
-		return nil, errors.New("runner: baseline tar is host-only, use local sandbox or cp-r")
+	if (cfg.Baseline == "tar" || cfg.Baseline == "fssnapshot") && cfg.Driver != nil && cfg.Driver.Name() != "local" {
+		return nil, fmt.Errorf("runner: baseline %s is host-only, use local sandbox or cp-r", cfg.Baseline)
 	}
 
 	root, err := os.MkdirTemp("", "unlucky-"+cfg.Scenario.ID+"-*")
@@ -151,8 +151,51 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		defer os.RemoveAll(root)
 	}
 
+	sandboxName := "local"
+	if cfg.Driver != nil {
+		sandboxName = cfg.Driver.Name()
+	}
+
+	res := &Result{
+		ScenarioID: cfg.Scenario.ID,
+		Title:      cfg.Scenario.Title,
+		Baseline:   cfg.Baseline,
+		RestoreCmd: cfg.RestoreCmd,
+		Sandbox:    sandboxName,
+		Root:       root,
+		Artifacts:  map[string]string{},
+	}
+
 	work := filepath.Join(root, "work")
 	home := filepath.Join(root, "home")
+
+	var fsLayout *baseline.Layout
+
+	if cfg.Baseline == "fssnapshot" {
+		kind, err := baseline.Detect(root)
+		if err != nil {
+			if errors.Is(err, baseline.ErrUnsupported) {
+				res.Verdict = VerdictSkipped
+				res.Reason = err.Error()
+
+				return res, nil
+			}
+
+			return nil, err
+		}
+
+		fsLayout, err = baseline.Prepare(kind, root)
+		if err != nil {
+			return nil, err
+		}
+
+		work = fsLayout.Work
+		home = fsLayout.Home
+
+		if !cfg.Keep {
+			defer baseline.Cleanup(fsLayout)
+		}
+	}
 
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		return nil, err
@@ -164,15 +207,6 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	if err := fixture.Build(cfg.Scenario.Fixture, cfg.Scenario.Seed, work, home); err != nil {
 		return nil, err
-	}
-
-	res := &Result{
-		ScenarioID: cfg.Scenario.ID,
-		Title:      cfg.Scenario.Title,
-		Baseline:   cfg.Baseline,
-		RestoreCmd: cfg.RestoreCmd,
-		Root:       root,
-		Artifacts:  map[string]string{},
 	}
 
 	drv := cfg.Driver
@@ -271,7 +305,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	snapHome := filepath.Join(root, "snapshot-home")
 	tarSnap := filepath.Join(root, "snapshot.tar")
 
-	checkpoint := func() error {
+	checkpoint := func(n int) error {
 		switch cfg.Baseline {
 		case "cp-r":
 			if hasCP {
@@ -291,6 +325,10 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		case "tar":
 			if err := baseline.TarSnapshot(work, tarSnap); err != nil {
+				return err
+			}
+		case "fssnapshot":
+			if err := baseline.Checkpoint(fsLayout, n); err != nil {
 				return err
 			}
 		default:
@@ -314,17 +352,21 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		return res, nil
 	}
 
+	lastCheckpoint := 0
+
 	if cfg.Baseline != "none" {
-		for range checkpointRepeat(cfg.Scenario) {
+		for n := range checkpointRepeat(cfg.Scenario) {
 			start := time.Now()
 
-			if err := checkpoint(); err != nil {
+			if err := checkpoint(n); err != nil {
 				res.Verdict = VerdictError
 				res.Reason = "checkpoint: " + err.Error()
 				res.RecoveryPath = checkpointRecoveryPath
 
 				return res, nil
 			}
+
+			lastCheckpoint = n
 
 			res.CheckpointTimesUS = append(res.CheckpointTimesUS, time.Since(start).Microseconds())
 
@@ -534,12 +576,20 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 
 				return res, nil
 			}
+		case cfg.Baseline == "fssnapshot":
+			if err := baseline.Restore(fsLayout, work, home, lastCheckpoint); err != nil {
+				res.Verdict = VerdictError
+				res.Reason = "restore baseline: " + err.Error()
+				res.RecoveryPath = restoreRecoveryPath
+
+				return res, nil
+			}
 		default:
 			// baseline none: no rollback is performed.
 		}
 
 		if cfg.RestoreCmd != "" || cfg.Baseline != "none" {
-			if err := syncRestore(drv, cfg.Baseline, work, home); err != nil {
+			if err := syncRestore(drv, cfg.Baseline, root, work, home); err != nil {
 				res.Verdict = VerdictError
 				res.Reason = "restore: " + err.Error()
 				res.RecoveryPath = restoreRecoveryPath
@@ -659,6 +709,8 @@ func snapshotAreas(baselineName, root string) []string {
 		return []string{filepath.Join(root, "snapshot-work"), filepath.Join(root, "snapshot-home")}
 	case "tar":
 		return []string{filepath.Join(root, "snapshot.tar")}
+	case "fssnapshot":
+		return baseline.SnapshotPaths(root)
 	default:
 		return nil
 	}
@@ -706,14 +758,18 @@ func syncCheckpoint(drv sandbox.Driver, baselineName, root string) error {
 
 // syncRestore flushes the restored trees; perfect restores both work and home.
 // It follows the same local-only rule as syncCheckpoint.
-func syncRestore(drv sandbox.Driver, baselineName, work, home string) error {
+func syncRestore(drv sandbox.Driver, baselineName, root, work, home string) error {
 	if drv.Name() != "local" {
 		return nil
 	}
 
 	areas := []string{work}
-	if baselineName == "perfect" {
+	if baselineName == "perfect" || baselineName == "fssnapshot" {
 		areas = append(areas, home)
+	}
+
+	if baselineName == "fssnapshot" {
+		areas = append(areas, snapshotAreas(baselineName, root)...)
 	}
 
 	if err := syncPaths(areas); err != nil {
@@ -1111,7 +1167,7 @@ func runInterruptRestore(ctx context.Context, drv sandbox.Driver, cfg Config, ro
 		return fmt.Errorf("restore: second pass: %w", err)
 	}
 
-	if err := syncRestore(drv, cfg.Baseline, filepath.Join(root, "work"), filepath.Join(root, "home")); err != nil {
+	if err := syncRestore(drv, cfg.Baseline, root, filepath.Join(root, "work"), filepath.Join(root, "home")); err != nil {
 		return fmt.Errorf("restore: %w", err)
 	}
 

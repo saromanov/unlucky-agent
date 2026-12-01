@@ -16,7 +16,7 @@ what a tool adds over the obvious answer.
 ## Status
 
 v0.1.0. Working release: scenario parser, manifest capture, oracle, report, runner with
-`none`, `cp-r`, `tar` and `perfect` baselines, plus container sandboxes (`docker`, `incus`) and a
+`none`, `cp-r`, `tar`, `fssnapshot` and `perfect` baselines, plus container sandboxes (`docker`, `incus`) and a
 CubeSandbox microVM driver (`cube`), with a pre-flight guard and a host canary. Scenarios cover git shadowing of untracked files (S01-S04), files outside
 the project (S05), large and sparse files (S06), special files with hardlinks, setuid, fifos and
 sockets (S07), path-name edge cases (S09), concurrent sessions, torn state, an interrupted
@@ -35,6 +35,7 @@ make build
 ./bin/unlucky-agent scenarios list
 ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
 ./bin/unlucky-agent run -all -dir scenarios -baseline tar -out out/tar
+./bin/unlucky-agent run -all -dir scenarios -baseline fssnapshot -out out/fssnapshot
 ./bin/unlucky-agent run -all -dir scenarios -baseline perfect -out out/perfect
 ./bin/unlucky-agent run -all -dir scenarios -baseline none -out out/none
 ./bin/unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -repeat 5 -out out/s13
@@ -160,9 +161,32 @@ all scenarios passed.
 - A scenario passes only when `recall == 1` and `clobbered == 0`.
 
 Supported baselines: `none` (no rollback), `cp-r` (whole-tree copy), `tar` (GNU tar with
-`--sparse`) and `perfect`.
+`--sparse`), `fssnapshot` (filesystem snapshot) and `perfect`.
 `cp-r` duplicates hardlinks and densifies sparse files; both are recorded as metadata defects.
 `tar` keeps hardlinks and holes, but it is host-only: with `-sandbox docker` use `cp-r` instead.
+`fssnapshot` snapshots the filesystem that holds the run directory, so it is the only baseline
+that restores files outside the project (S05). The backend follows the filesystem type of the
+temporary run root:
+
+- **btrfs** works without root: the adapter creates a subvolume holding work and home, a
+  read-only `btrfs subvolume snapshot` per checkpoint, and restores with
+  `cp -a --reflink=auto`, which keeps hardlinks, holes, setuid bits and xattrs. Deleting the
+  snapshot subvolumes without root needs the `user_subvol_rm_allowed` mount option; without it
+  the run leaves them behind.
+- **ZFS** requires `UNLUCKY_ZFS_DATASET` naming a dataset whose mountpoint contains the run
+  directory. Checkpoints are `zfs snapshot <dataset>@unlucky-<n>`; the restore unpacks the
+  read-only `.zfs/snapshot/unlucky-<n>` tree with `tar --sparse`.
+- **LVM** requires root. The adapter snapshots the backing logical volume with `lvcreate -s`
+  (using the remaining free extents of the volume group), mounts it read-only and unpacks it with
+  `tar --sparse`; cleanup unmounts and removes the snapshot volume.
+
+On any other filesystem (tmpfs, overlayfs, a plain ext4/xfs partition that is not an LVM logical
+volume) the scenario is reported as `SKIPPED_UNSUPPORTED` with the reason, for example
+`filesystem tmpfs does not support snapshots; btrfs, ZFS or LVM required`. A rootless fallback on
+a host without a snapshot-capable filesystem is to run the bench inside an unprivileged user
+namespace over a loopback btrfs image (`btrfs-fuse`) or a FUSE ZFS dataset (`zfs-fuse`): both
+mount a snapshot-capable filesystem without root, at the cost of userspace I/O. `fssnapshot` is
+host-only like `tar`: with `-sandbox docker` use `cp-r` instead.
 `perfect` is the reference rollback used to validate the oracle itself: it snapshots both work
 and home at the checkpoint, restores byte-for-byte, and preserves post-T edits, so it must pass
 every scenario, while `none` must fail every scenario.

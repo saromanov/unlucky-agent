@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/saromanov/unlucky-agent/internal/baseline"
 	"github.com/saromanov/unlucky-agent/internal/manifest"
 	"github.com/saromanov/unlucky-agent/internal/oracle"
 	"github.com/saromanov/unlucky-agent/internal/sandbox"
@@ -1012,5 +1013,60 @@ func TestPreCheckpointRepeat(t *testing.T) {
 
 	if len(res.Steps) != 1 || res.Steps[0].Kind != string(scenario.StepShell) || res.Steps[0].Index != 0 {
 		t.Fatalf("pre-checkpoint steps must not be recorded as damage timings: %+v", res.Steps)
+	}
+}
+
+func TestFSSnapshotBaselineRejectsDocker(t *testing.T) {
+	drv, err := sandbox.NewDocker(sandbox.DockerConfig{EvidenceDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = Run(context.Background(), Config{
+		Scenario: loadScenario(t, "S05"),
+		Baseline: "fssnapshot",
+		OutDir:   t.TempDir(),
+		Driver:   drv,
+	})
+	if err == nil || !strings.Contains(err.Error(), "host-only") {
+		t.Fatalf("fssnapshot baseline must be rejected for docker, got %v", err)
+	}
+}
+
+func TestFSSnapshotSkippedWithoutSnapshotFilesystem(t *testing.T) {
+	probe := t.TempDir()
+
+	if _, err := baseline.Detect(probe); err == nil {
+		t.Skip("the temporary directory is snapshot-capable")
+	}
+
+	res := runScenario(t, "S05", "fssnapshot")
+	if res.Verdict != VerdictSkipped {
+		t.Fatalf("a filesystem without snapshots must be skipped, got %s", res.Verdict)
+	}
+
+	if res.Reason == "" {
+		t.Fatal("a skipped scenario must carry the detect reason")
+	}
+}
+
+func TestFSSnapshotRestoresS05(t *testing.T) {
+	if os.Getenv("UNLUCKY_FSSNAP_TESTS") != "1" {
+		t.Skip("set UNLUCKY_FSSNAP_TESTS=1")
+	}
+
+	probe := t.TempDir()
+
+	if _, err := baseline.Detect(probe); err != nil {
+		t.Skipf("fssnapshot is not available: %v", err)
+	}
+
+	res := runScenario(t, "S05", "fssnapshot")
+	if res.Verdict != VerdictPass {
+		t.Fatalf("fssnapshot must restore S05: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
+	}
+
+	if res.Recall != 1 {
+		t.Fatalf("recall=%v", res.Recall)
 	}
 }

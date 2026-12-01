@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - Unreleased
+
+### Added
+
+- `fssnapshot` baseline: filesystem snapshots of the volume that holds the run directory,
+  through btrfs subvolumes (rootless), a ZFS dataset (`UNLUCKY_ZFS_DATASET`) or an LVM logical
+  volume (root only). The restore is byte-exact for content and metadata: hardlinks, sparse
+  holes, setuid bits and xattrs survive. Filesystems without snapshot support report
+  `SKIPPED_UNSUPPORTED` with the reason. The baseline is host-only and covers the `fs-snapshot`
+  tier, so on btrfs S05 restores files outside the project.
+
 ## [0.1.0] - 2026-11-27
 
 First working release of the crash-test bench for rollback tools.
