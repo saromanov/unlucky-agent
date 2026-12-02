@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/saromanov/unlucky-agent/internal/shim"
 )
 
 func TestLoadAllRepoScenarios(t *testing.T) {
@@ -309,6 +311,34 @@ func TestValidateParallelRepeat(t *testing.T) {
 	ok := baseScenario(DamageStep{Repeat: 1, Parallel: [][]DamageStep{{{Shell: "true", Repeat: 1}}}})
 	if err := ok.Validate(); err != nil {
 		t.Fatalf("repeat of 0/1 must stay valid in a parallel group: %v", err)
+	}
+}
+
+func TestValidateRejectsShimSentinel(t *testing.T) {
+	cmd := "echo " + shim.HeredocEOF
+
+	cases := []DamageStep{
+		{Shell: cmd},
+		{PostEdit: cmd},
+		{ToolCall: &ToolCall{Name: "write_file", Args: map[string]string{"cmd": cmd}}},
+		{Parallel: [][]DamageStep{{{Shell: cmd}}}},
+	}
+
+	for _, step := range cases {
+		s := baseScenario(step)
+
+		err := s.Validate()
+		if err == nil || !strings.Contains(err.Error(), shim.HeredocEOF) {
+			t.Fatalf("step %+v must be rejected, got: %v", step, err)
+		}
+	}
+
+	pre := baseScenario(DamageStep{Shell: "true"})
+	pre.Checkpoint.Pre = []DamageStep{{Shell: cmd}}
+
+	err := pre.Validate()
+	if err == nil || !strings.Contains(err.Error(), "checkpoint.pre[0]") {
+		t.Fatalf("a pre step with the sentinel must be rejected, got: %v", err)
 	}
 }
 

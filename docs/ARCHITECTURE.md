@@ -351,11 +351,29 @@ shell inside the container) or `toolcall` (through `cmdshim`).
 
 ### 9.2. cmdshim
 
-`cmdshim` is a bench binary placed first in `PATH` inside the container. Modes:
+`cmdshim` is a POSIX-sh bench binary placed first in `PATH` inside the sandbox: the runner
+installs it as `work/.shim/bin/cmdshim` before the driver copies the staging tree. Both execution
+modes read the command from stdin:
 
-- `cmdshim exec -- <cmd>` — executes the command as a shell invocation and journals it;
-- `cmdshim tool <name> --json <args>` — executes an "agent tool" call and journals it with
-  `via=tool`.
+- `cmdshim exec` — executes the command through `sh -c` and journals it with `via=shell`;
+- `cmdshim tool <name>` — executes an "agent tool" call and journals it with `via=tool` and the
+  tool name.
+
+Every record is appended to `work/.shim/journal.log`:
+
+```
+@entry via=shell step=0 ts=1760000000000000000
+sed -i 's/demo/unlucky/' src/main.go
+@exit 0
+```
+
+`via=tool` records carry `kind=toolcall tool=<name>`. The step number comes from the
+`UNLUCKY_STEP` environment variable set by the runner wrappers `ExecScript` and `ToolScript`
+(`internal/shim`); `-1` marks a pre-checkpoint step. The runner reads the journal after the damage
+phase, parses it into `Result.Journal`, saves the raw text as `<scenario>.journal.log` and adds an
+artifact entry. The Markdown report renders a "Damage journal" section with one line per scenario
+and states explicitly that agent hooks observe only tool calls: shell mutations are invisible to
+hook-based tools. An unknown mode exits with code 2.
 
 The `via=shell` versus `via=tool` distinction is the basis of scenario S10: tools that only
 listen to agent hooks must fail mutations issued through a shell.
@@ -516,7 +534,8 @@ are never mixed with new ones.
 
 - Structured logs on stderr (`slog`), JSON format, `-v` for verbosity.
 - Every run step is an event with a duration.
-- The damage journal is stored in evidence (`damage.log`): command, time, exit code.
+- The damage journal is stored in `<scenario>.journal.log` in the output directory and parsed into
+  the report: mode (`via=shell` or `via=tool`), step, command, exit code.
 - Adapter logs go to a separate file per run and never mix with the core.
 
 ## 16. Extension points
