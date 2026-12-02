@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/saromanov/unlucky-agent/internal/runner"
+	"github.com/saromanov/unlucky-agent/internal/shim"
 )
 
 func renderMarkdown(t *testing.T, results []runner.Result) string {
@@ -87,6 +88,40 @@ func TestCostSectionOmitted(t *testing.T) {
 	}})
 	if strings.Contains(out, "## Cost") {
 		t.Fatalf("a scenario without cost data must not render the section:\n%s", out)
+	}
+}
+
+func TestDamageJournalSection(t *testing.T) {
+	out := renderMarkdown(t, []runner.Result{{
+		ScenarioID: "S10",
+		Verdict:    runner.VerdictPass,
+		Journal: []shim.JournalEntry{
+			{Via: "shell", Step: 0},
+			{Via: "shell", Step: 1},
+			{Via: "tool", Step: 2, Tool: "write_file"},
+		},
+	}})
+	if !strings.Contains(out, "## Damage journal") {
+		t.Fatalf("the damage journal section must be rendered:\n%s", out)
+	}
+
+	if !strings.Contains(out, "- S10: 2 via=shell, 1 via=tool") {
+		t.Fatalf("the journal row must count both paths:\n%s", out)
+	}
+
+	if !strings.Contains(out, "invisible to hook-based tools") {
+		t.Fatalf("the section must state that hooks miss shell mutations:\n%s", out)
+	}
+
+	if strings.Index(out, "## Damage journal") > strings.Index(out, "## Summary") {
+		t.Fatalf("the section must precede the summary:\n%s", out)
+	}
+}
+
+func TestDamageJournalSectionOmitted(t *testing.T) {
+	out := renderMarkdown(t, []runner.Result{{ScenarioID: "S02", Verdict: runner.VerdictPass}})
+	if strings.Contains(out, "Damage journal") {
+		t.Fatalf("a report without a journal must not render the section:\n%s", out)
 	}
 }
 

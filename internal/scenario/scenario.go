@@ -295,6 +295,10 @@ func (s *Scenario) Validate() error {
 			continue
 		}
 
+		if err := checkSentinel(step); err != nil {
+			errs = append(errs, fmt.Sprintf("checkpoint.pre[%d]: %v", i, err))
+		}
+
 		if kind != StepShell {
 			errs = append(errs, fmt.Sprintf("checkpoint.pre[%d]: only shell steps are allowed before the checkpoint", i))
 		}
@@ -329,6 +333,21 @@ func (s *Scenario) Validate() error {
 	return nil
 }
 
+func checkSentinel(step DamageStep) error {
+	cmds := []string{step.Shell, step.PostEdit}
+	if step.ToolCall != nil {
+		cmds = append(cmds, step.ToolCall.Args["cmd"])
+	}
+
+	for _, cmd := range cmds {
+		if strings.Contains(cmd, shim.HeredocEOF) {
+			return fmt.Errorf("command must not contain the %s sentinel", shim.HeredocEOF)
+		}
+	}
+
+	return nil
+}
+
 // validateStep checks one damage step, including nested parallel branches.
 func validateStep(step DamageStep) error {
 	kind, err := step.Kind()
@@ -338,6 +357,10 @@ func validateStep(step DamageStep) error {
 
 	if step.Repeat < 0 {
 		return errors.New("repeat must be >= 1")
+	}
+
+	if err := checkSentinel(step); err != nil {
+		return err
 	}
 
 	if kind == StepBarrier {
@@ -365,6 +388,10 @@ func validateStep(step DamageStep) error {
 			}
 
 			if _, err := nested.Kind(); err != nil {
+				return fmt.Errorf("parallel branch %d step %d: %w", j, k, err)
+			}
+
+			if err := checkSentinel(nested); err != nil {
 				return fmt.Errorf("parallel branch %d step %d: %w", j, k, err)
 			}
 

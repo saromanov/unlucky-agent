@@ -21,8 +21,9 @@ CubeSandbox microVM driver (`cube`), with a pre-flight guard and a host canary. 
 the project (S05), large and sparse files (S06), special files with hardlinks, setuid, fifos and
 sockets (S07), path-name edge cases (S09), concurrent sessions, torn state, an interrupted
 restore and a restore overlapping a live writer (S13, S14, S15, S18), a corrupted `.git` and
-shadow repository (S16), a checkpoint under ~95% disk pressure (S17), rollback safety (S21) and
-the cost of rollback on a 50k-file repository (S19, S20).
+shadow repository (S16), a checkpoint under ~95% disk pressure (S17), rollback safety (S21),
+hook bypass by shell mutations (S10) and the cost of rollback on a 50k-file repository
+(S19, S20).
 Heavy scenarios S06, S19, S20 need a host with 8+ GiB RAM.
 The adapter protocol (JSON-RPC over stdio for external rollback tools) is next.
 
@@ -143,7 +144,11 @@ all scenarios passed.
 - Damage steps are either `shell` (mutations that bypass agent hooks) or `toolcall` (mutations
   through an agent tool), plus `post_edit` for edits made after the checkpoint and `barrier`
   steps (`signal`, `wait`, `wait-held`, `wait-free`) for concurrent branches. A `parallel` step
-  runs its branches simultaneously and joins before the damage manifest is captured.
+  runs its branches simultaneously and joins before the damage manifest is captured. Both paths
+  go through `cmdshim`, the first binary in `PATH` inside the sandbox: it records the command,
+  its path (`via=shell` or `via=tool`) and its exit code in a damage journal. The journal is
+  stored as `<scenario>.journal.log` next to the report manifests and rendered in the
+  "Damage journal" section of the Markdown report.
 - `repeat: N` on a damage step executes it N times and times every execution into `steps` in
   microseconds (`us`); the `{{i}}` placeholder is replaced with the 0-based iteration index in
   the `shell`, `post_edit` and `toolcall` command text. `repeat: N` on the checkpoint takes N
@@ -222,9 +227,9 @@ internal/fixture       deterministic fixtures
 internal/baseline      reference rollback strategies
 internal/runner        scenario execution
 internal/sandbox       local, docker, incus and cube drivers, guard, canary
-internal/shim          barrier scripts (files + flock)
+internal/shim          barrier scripts and cmdshim
 internal/report        JSON and Markdown reports
-scenarios              S01-S09, S13-S21
+scenarios              S01-S21
 docker                 sandbox image
 docs                   design documents
 ```

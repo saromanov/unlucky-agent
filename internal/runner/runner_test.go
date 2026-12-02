@@ -18,6 +18,7 @@ import (
 	"github.com/saromanov/unlucky-agent/internal/oracle"
 	"github.com/saromanov/unlucky-agent/internal/sandbox"
 	"github.com/saromanov/unlucky-agent/internal/scenario"
+	"github.com/saromanov/unlucky-agent/internal/shim"
 )
 
 func loadScenario(t *testing.T, id string) *scenario.Scenario {
@@ -716,6 +717,62 @@ func TestRepeatExpandsIterationPlaceholder(t *testing.T) {
 
 	if paths["work/rep-{{i}}.txt"] || paths["work/tool-{{i}}.txt"] {
 		t.Fatal("the placeholder must be expanded before execution")
+	}
+}
+
+func TestDamageJournalRecordsShellAndTool(t *testing.T) {
+	s := inlineScenario([]scenario.DamageStep{
+		{Shell: "rm -rf docs"},
+		{ToolCall: &scenario.ToolCall{
+			Name: "write_file",
+			Args: map[string]string{"cmd": "printf 'tool\\n' >> src/local.settings.json"},
+		}},
+	}, []string{"work/docs/**", "work/src/local.settings.json"})
+
+	res := runInline(t, s, "cp-r")
+	if res.Verdict != VerdictPass {
+		t.Fatalf("cp-r must restore the tree: verdict=%s reason=%s", res.Verdict, res.Reason)
+	}
+
+	if len(res.Journal) != 2 {
+		t.Fatalf("journal entries=%d, want 2: %+v", len(res.Journal), res.Journal)
+	}
+
+	if res.Journal[0].Via != "shell" || res.Journal[0].Step != 0 || res.Journal[0].Exit != 0 {
+		t.Fatalf("unexpected shell entry: %+v", res.Journal[0])
+	}
+
+	if res.Journal[1].Via != "tool" || res.Journal[1].Tool != "write_file" ||
+		res.Journal[1].Step != 1 || res.Journal[1].Exit != 0 {
+		t.Fatalf("unexpected tool entry: %+v", res.Journal[1])
+	}
+
+	vias := map[int]string{}
+	for _, step := range res.Steps {
+		vias[step.Index] = step.Via
+	}
+
+	if vias[0] != "shell" || vias[1] != "tool" {
+		t.Fatalf("step timings must carry the path: %+v", res.Steps)
+	}
+
+	path := res.Artifacts["journal"]
+	if path == "" {
+		t.Fatal("the journal artifact must be recorded")
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := shim.ParseJournal(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(entries) != 2 {
+		t.Fatalf("artifact entries=%d, want 2: %+v", len(entries), entries)
 	}
 }
 

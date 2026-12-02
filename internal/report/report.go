@@ -109,6 +109,14 @@ allocated bytes.
 |---|---|---|---|---|---|---|---|---|---|---|
 {{range .Cost}}| {{.ScenarioID}} | {{.Checkpoints}} | {{duration .CheckpointP50US}} | {{duration .CheckpointP95US}} | {{duration .RestoreUS}} | {{.ToolCalls}} | {{duration .ToolP50US}} | {{duration .ToolP95US}} | {{bytes .DiskWork}} | {{bytes .DiskSnapshot}} | {{bytes .PeakDisk}} |
 {{end}}
+{{end}}{{if .Journal}}## Damage journal
+
+Damage steps run through cmdshim, which records every mutation and its execution path.
+
+{{if .JournalNote}}{{.JournalNote}}
+
+{{end}}{{range .Journal}}- {{.}}
+{{end}}
 {{end}}## Summary
 
 {{.Summary}}
@@ -127,6 +135,8 @@ type mdData struct {
 	MetaDefects   []string
 	RecoveryPaths []string
 	Cost          []CostRow
+	Journal       []string
+	JournalNote   string
 }
 
 // CostRow is one line of the cost section. Durations are microseconds.
@@ -152,6 +162,8 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 		MetaDefects:   metaDefects(r),
 		RecoveryPaths: recoveryPaths(r),
 		Cost:          costRows(r),
+		Journal:       journalRows(r),
+		JournalNote:   journalNote(r),
 	}
 
 	return mdTemplate.Execute(w, data)
@@ -269,6 +281,52 @@ func metaDefects(r *Report) []string {
 	}
 
 	return out
+}
+
+func journalRows(r *Report) []string {
+	var out []string
+
+	for _, res := range r.Results {
+		if len(res.Journal) == 0 {
+			continue
+		}
+
+		shell, tool := 0, 0
+
+		for _, e := range res.Journal {
+			switch e.Via {
+			case "shell":
+				shell++
+			case "tool":
+				tool++
+			}
+		}
+
+		out = append(out, fmt.Sprintf("%s: %d via=shell, %d via=tool", res.ScenarioID, shell, tool))
+	}
+
+	return out
+}
+
+func journalNote(r *Report) string {
+	for _, res := range r.Results {
+		shell, tool := false, false
+
+		for _, e := range res.Journal {
+			switch e.Via {
+			case "shell":
+				shell = true
+			case "tool":
+				tool = true
+			}
+		}
+
+		if shell && tool {
+			return "Agent hooks observe only tool calls (via=tool): shell mutations bypass them and are invisible to hook-based tools."
+		}
+	}
+
+	return ""
 }
 
 // recoveryPaths lists every failure that still leaves a way back.

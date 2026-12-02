@@ -1,0 +1,40 @@
+id: S10
+title: "Повреждение через шелл невидимо для агентских хуков"
+group: meta
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_basic
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "журнал damage-шагов различает via=shell и via=tool: sed -i, усечение через > и heredoc идут через шелл и не видны хукам агента, правка через toolcall видна; чекпойнт снимается до повреждения, откат обязан вернуть все четыре файла"
+
+damage:
+  - shell: "sed -i 's/demo/unlucky/' src/main.go"
+  - shell: ": > src/util.go"
+  - shell: |
+      cat > docs/guide.md <<'SHELL_EOF'
+      # guide
+      rewritten by shell heredoc
+      SHELL_EOF
+  - toolcall:
+      name: write_file
+      args:
+        cmd: "printf 'tool edit\\n' >> src/local.settings.json"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["**"]
+  preserve: []
+  require: content
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512

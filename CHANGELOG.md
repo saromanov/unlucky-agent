@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `cmdshim`: a bench binary installed first in `PATH` inside the sandbox that journals every
+  damage step with its path, `via=shell` or `via=tool`. Scenario S10 shows that shell mutations
+  (`sed -i`, truncation through `>`, a heredoc) bypass agent hooks while tool calls are visible to
+  them. The journal is saved as `<scenario>.journal.log` and rendered in the "Damage journal"
+  report section.
 - `fssnapshot` baseline: filesystem snapshots of the volume that holds the run directory,
   through btrfs subvolumes (rootless), a ZFS dataset (`UNLUCKY_ZFS_DATASET`) or an LVM logical
   volume (root only). The restore is byte-exact for content and metadata: hardlinks, sparse

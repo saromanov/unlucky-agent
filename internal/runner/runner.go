@@ -63,35 +63,37 @@ type Config struct {
 
 // Result is the outcome of a single run.
 type Result struct {
-	ScenarioID        string            `json:"scenario_id"`
-	Title             string            `json:"title"`
-	Baseline          string            `json:"baseline"`
-	RestoreCmd        string            `json:"restore_cmd,omitempty"`
-	Verdict           string            `json:"verdict"`
-	Reason            string            `json:"reason,omitempty"`
-	RecoveryPath      string            `json:"recovery_path,omitempty"`
-	Sandbox           string            `json:"sandbox,omitempty"`
-	DamageDetected    bool              `json:"damage_detected"`
-	Recall            float64           `json:"recall"`
-	MetaScore         float64           `json:"meta_score"`
-	Clobbered         int               `json:"clobbered"`
-	Diff              *oracle.Result    `json:"diff,omitempty"`
-	DamageMS          int64             `json:"damage_ms"`
-	RestoreMS         int64             `json:"restore_ms"`
-	CheckpointTimesUS []int64           `json:"checkpoint_times_us,omitempty"`
-	DiskSnapshotBytes []int64           `json:"disk_snapshot_bytes,omitempty"`
-	DiskWorkBytes     int64             `json:"disk_work_bytes,omitempty"`
-	PeakDiskBytes     int64             `json:"peak_disk_bytes,omitempty"`
-	Steps             []StepTiming      `json:"steps,omitempty"`
-	Root              string            `json:"root,omitempty"`
-	Artifacts         map[string]string `json:"artifacts,omitempty"`
-	Notes             string            `json:"notes,omitempty"`
+	ScenarioID        string              `json:"scenario_id"`
+	Title             string              `json:"title"`
+	Baseline          string              `json:"baseline"`
+	RestoreCmd        string              `json:"restore_cmd,omitempty"`
+	Verdict           string              `json:"verdict"`
+	Reason            string              `json:"reason,omitempty"`
+	RecoveryPath      string              `json:"recovery_path,omitempty"`
+	Sandbox           string              `json:"sandbox,omitempty"`
+	DamageDetected    bool                `json:"damage_detected"`
+	Recall            float64             `json:"recall"`
+	MetaScore         float64             `json:"meta_score"`
+	Clobbered         int                 `json:"clobbered"`
+	Diff              *oracle.Result      `json:"diff,omitempty"`
+	DamageMS          int64               `json:"damage_ms"`
+	RestoreMS         int64               `json:"restore_ms"`
+	CheckpointTimesUS []int64             `json:"checkpoint_times_us,omitempty"`
+	DiskSnapshotBytes []int64             `json:"disk_snapshot_bytes,omitempty"`
+	DiskWorkBytes     int64               `json:"disk_work_bytes,omitempty"`
+	PeakDiskBytes     int64               `json:"peak_disk_bytes,omitempty"`
+	Steps             []StepTiming        `json:"steps,omitempty"`
+	Journal           []shim.JournalEntry `json:"journal,omitempty"`
+	Root              string              `json:"root,omitempty"`
+	Artifacts         map[string]string   `json:"artifacts,omitempty"`
+	Notes             string              `json:"notes,omitempty"`
 }
 
 // StepTiming is the wall-clock duration of one damage step execution.
 type StepTiming struct {
 	Index int    `json:"index"`
 	Kind  string `json:"kind"`
+	Via   string `json:"via,omitempty"`
 	US    int64  `json:"us"`
 }
 
@@ -206,6 +208,10 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 
 	if err := fixture.Build(cfg.Scenario.Fixture, cfg.Scenario.Seed, work, home); err != nil {
+		return nil, err
+	}
+
+	if err := installCmdshim(work); err != nil {
 		return nil, err
 	}
 
@@ -396,6 +402,13 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 
 	res.DamageMS = time.Since(start).Milliseconds()
+	if err := readDamageJournal(ctx, drv, cfg, res); err != nil {
+		res.Verdict = VerdictError
+		res.Reason = "damage journal: " + err.Error()
+
+		return res, nil
+	}
+
 	if err := res.noteDisk(ctx, drv, root, work, home, res.lastSnapshotBytes()); err != nil {
 		diskFail(res, err)
 
@@ -436,9 +449,9 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 
 	pol := oracle.Policy{
-		Exclude:     cfg.Scenario.Expect.Exclude,
+		Exclude:     slices.Concat(cfg.Scenario.Expect.Exclude, []string{shim.ShimDir + "/**"}),
 		Preserve:    cfg.Scenario.Expect.Preserve,
-		AllowAdded:  []string{shim.Dir() + "/**", ".git/objects/**", ".git/index", ".git/logs/**", ".git/lost-found/**"},
+		AllowAdded:  []string{shim.Dir() + "/**", shim.ShimDir + "/**", ".git/objects/**", ".git/index", ".git/logs/**", ".git/lost-found/**"},
 		Expected:    cfg.Scenario.Expect.Restore,
 		RequireMeta: cfg.Scenario.Expect.Require == "meta",
 	}
@@ -658,6 +671,39 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 
 	return res, nil
+}
+
+func installCmdshim(work string) error {
+	path := filepath.Join(work, shim.BinPath())
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, []byte(shim.CmdshimScript()), 0o755)
+}
+
+func readDamageJournal(ctx context.Context, drv sandbox.Driver, cfg Config, res *Result) error {
+	out, _ := drv.Exec(ctx, "cat "+shim.JournalPath()+" 2>/dev/null || true", cfg.Timeout)
+
+	entries, err := shim.ParseJournal(string(out))
+	if err != nil {
+		return err
+	}
+
+	res.Journal = entries
+
+	if err := os.MkdirAll(cfg.OutDir, 0o755); err != nil {
+		return err
+	}
+
+	path := filepath.Join(cfg.OutDir, cfg.Scenario.ID+".journal.log")
+	if err := os.WriteFile(path, out, 0o644); err != nil {
+		return err
+	}
+
+	res.Artifacts["journal"] = path
+
+	return nil
 }
 
 func captureFail(res *Result, name string, err error) {
@@ -907,7 +953,7 @@ func runPreCheckpoint(ctx context.Context, drv sandbox.Driver, s *scenario.Scena
 	for i, step := range s.Checkpoint.Pre {
 		prefix := fmt.Sprintf("checkpoint.pre[%d]", i)
 		for iter := range stepRepeat(step) {
-			if err := execStep(ctx, drv, step, iter, prefix, stepTimeout(step, timeout)); err != nil {
+			if err := execStep(ctx, drv, step, -1, iter, prefix, stepTimeout(step, timeout)); err != nil {
 				return err
 			}
 		}
@@ -953,6 +999,7 @@ func runDamage(ctx context.Context, drv sandbox.Driver, s *scenario.Scenario, ti
 			res.Steps = append(res.Steps, StepTiming{
 				Index: i,
 				Kind:  string(kind),
+				Via:   stepVia(kind),
 				US:    time.Since(start).Microseconds(),
 			})
 
@@ -962,13 +1009,14 @@ func runDamage(ctx context.Context, drv sandbox.Driver, s *scenario.Scenario, ti
 		for iter := range stepRepeat(step) {
 			start := time.Now()
 
-			if err := execStep(ctx, drv, step, iter, prefix, stepTimeout(step, timeout)); err != nil {
+			if err := execStep(ctx, drv, step, i, iter, prefix, stepTimeout(step, timeout)); err != nil {
 				return err
 			}
 
 			res.Steps = append(res.Steps, StepTiming{
 				Index: i,
 				Kind:  string(kind),
+				Via:   stepVia(kind),
 				US:    time.Since(start).Microseconds(),
 			})
 		}
@@ -980,6 +1028,19 @@ func runDamage(ctx context.Context, drv sandbox.Driver, s *scenario.Scenario, ti
 // expandIteration replaces the {{i}} placeholder with the iteration index.
 func expandIteration(script string, iter int) string {
 	return strings.ReplaceAll(script, "{{i}}", strconv.Itoa(iter))
+}
+
+func stepVia(kind scenario.StepKind) string {
+	switch kind {
+	case scenario.StepShell:
+		return "shell"
+	case scenario.StepToolCall:
+		return "tool"
+	case scenario.StepPostEdit, scenario.StepBarrier, scenario.StepParallel:
+		return ""
+	}
+
+	return ""
 }
 
 // runParallel executes the branches of a parallel group concurrently and
@@ -1019,7 +1080,7 @@ func runParallel(ctx context.Context, drv sandbox.Driver, idx int, step scenario
 
 				start := time.Now()
 
-				if err := execStep(gctx, drv, nested, 0, prefix, stepTimeout(nested, stepTimeout(step, timeout))); err != nil {
+				if err := execStep(gctx, drv, nested, idx, 0, prefix, stepTimeout(nested, stepTimeout(step, timeout))); err != nil {
 					mu.Lock()
 					if werr == nil {
 						werr = err
@@ -1037,6 +1098,7 @@ func runParallel(ctx context.Context, drv sandbox.Driver, idx int, step scenario
 				res.Steps = append(res.Steps, StepTiming{
 					Index: idx,
 					Kind:  string(kind),
+					Via:   stepVia(kind),
 					US:    elapsed,
 				})
 				mu.Unlock()
@@ -1050,7 +1112,7 @@ func runParallel(ctx context.Context, drv sandbox.Driver, idx int, step scenario
 }
 
 // execStep runs one damage step and prefixes its errors with the journal label.
-func execStep(ctx context.Context, drv sandbox.Driver, step scenario.DamageStep, iter int, prefix string, timeout time.Duration) error {
+func execStep(ctx context.Context, drv sandbox.Driver, step scenario.DamageStep, idx, iter int, prefix string, timeout time.Duration) error {
 	kind, err := step.Kind()
 	if err != nil {
 		return fmt.Errorf("%s: %w", prefix, err)
@@ -1058,7 +1120,7 @@ func execStep(ctx context.Context, drv sandbox.Driver, step scenario.DamageStep,
 
 	switch kind {
 	case scenario.StepShell:
-		if _, err := drv.Exec(ctx, expandIteration(step.Shell, iter), timeout); err != nil {
+		if _, err := drv.Exec(ctx, shim.ExecScript(idx, expandIteration(step.Shell, iter)), timeout); err != nil {
 			return fmt.Errorf("%s: %w", prefix, err)
 		}
 	case scenario.StepPostEdit:
@@ -1071,7 +1133,7 @@ func execStep(ctx context.Context, drv sandbox.Driver, step scenario.DamageStep,
 			return fmt.Errorf("%s: toolcall without args.cmd is not supported yet", prefix)
 		}
 
-		if _, err := drv.Exec(ctx, cmd, timeout); err != nil {
+		if _, err := drv.Exec(ctx, shim.ToolScript(idx, step.ToolCall.Name, cmd), timeout); err != nil {
 			return fmt.Errorf("%s toolcall: %w", prefix, err)
 		}
 	case scenario.StepBarrier:
@@ -1133,7 +1195,7 @@ func runInterruptRestore(ctx context.Context, drv sandbox.Driver, cfg Config, ro
 			return nil
 		}
 
-		script = "find . -mindepth 1 -maxdepth 1 ! -name " + shim.Dir() + " -exec rm -rf -- {} + && tar -xpf " +
+		script = "find . -mindepth 1 -maxdepth 1 ! -name " + shim.Dir() + " ! -name " + shim.ShimDir + " -exec rm -rf -- {} + && tar -xpf " +
 			shellQuote(filepath.Join(root, "snapshot.tar"))
 	}
 
