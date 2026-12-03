@@ -14,11 +14,16 @@ import (
 const (
 	StatusMatch    = "MATCH"
 	StatusDiverged = "DIVERGED"
+
+	CauseEnvironment = "environment"
+	CauseMatrix      = "matrix"
 )
 
 var comparedKeys = []string{"tool_version", "sandbox", "sandbox_image", "baseline", "restore_cmd"}
 
 var infoKeys = []string{"go_version", "platform"}
+
+var envKeys = []string{"env_kernel", "env_page_size", "env_fs", "env_tar", "env_sed"}
 
 type Plan struct {
 	ReportPath   string
@@ -37,6 +42,7 @@ type Row struct {
 type Outcome struct {
 	Outdated       bool     `json:"outdated"`
 	OutdatedReason string   `json:"outdated_reason,omitempty"`
+	Cause          string   `json:"cause,omitempty"`
 	Notes          []string `json:"notes,omitempty"`
 	Divergences    []string `json:"divergences,omitempty"`
 	Rows           []Row    `json:"rows,omitempty"`
@@ -75,9 +81,12 @@ func Run(p Plan) (*report.Report, Outcome, []string, error) {
 		return rep, outcome, nil, nil
 	}
 
+	matrixDiverged := false
+
 	for _, key := range comparedKeys {
 		if fp[key] != localFP[key] {
 			outcome.Divergences = append(outcome.Divergences, fmt.Sprintf("%s: report=%s local=%s", key, fp[key], localFP[key]))
+			matrixDiverged = true
 		}
 	}
 
@@ -87,9 +96,41 @@ func Run(p Plan) (*report.Report, Outcome, []string, error) {
 		}
 	}
 
-	outcome.Divergences = append(outcome.Divergences, scenarioDivergences(rep, local, &outcome)...)
+	envDiverged := envDivergences(fp, localFP, &outcome)
+
+	scenarioOut := scenarioDivergences(rep, local, &outcome)
+	if len(scenarioOut) > 0 {
+		matrixDiverged = true
+	}
+
+	outcome.Divergences = append(outcome.Divergences, scenarioOut...)
+
+	if matrixDiverged {
+		outcome.Cause = CauseMatrix
+	} else if envDiverged {
+		outcome.Cause = CauseEnvironment
+	}
 
 	return rep, outcome, rerunIDs(rep, local), nil
+}
+
+func envDivergences(reportFP, localFP map[string]string, outcome *Outcome) bool {
+	var diverged bool
+
+	for _, key := range envKeys {
+		if reportFP[key] == "" {
+			outcome.Notes = append(outcome.Notes, fmt.Sprintf("info: %s unknown in report", key))
+
+			continue
+		}
+
+		if reportFP[key] != localFP[key] {
+			outcome.Divergences = append(outcome.Divergences, fmt.Sprintf("env: %s: report=%s local=%s", key, reportFP[key], localFP[key]))
+			diverged = true
+		}
+	}
+
+	return diverged
 }
 
 func compareSpecVersion(fromReport, local string, outcome *Outcome) (bool, bool) {
@@ -107,6 +148,7 @@ func compareSpecVersion(fromReport, local string, outcome *Outcome) (bool, bool)
 	if reportErr != nil || localErr != nil || reportVersion != localVersion {
 		outcome.Divergences = append(outcome.Divergences,
 			fmt.Sprintf("spec_version: report=%s local=%s", fromReport, local))
+		outcome.Cause = CauseMatrix
 
 		return false, true
 	}
@@ -220,6 +262,10 @@ func CompareVerdicts(outcome *Outcome, rep *report.Report, results []runner.Resu
 
 	outcome.Rows = rows
 	outcome.Reproduced = len(outcome.Divergences) == 0 && allMatch(rows)
+
+	if !outcome.Reproduced && outcome.Cause == "" {
+		outcome.Cause = CauseMatrix
+	}
 }
 
 func allMatch(rows []Row) bool {

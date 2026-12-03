@@ -625,6 +625,8 @@ func cmdReproduce(args []string) error {
 			fmt.Println(divergence)
 		}
 
+		printCause(outcome)
+
 		if err := writeOutcome(*outDir, outcome); err != nil {
 			return err
 		}
@@ -708,6 +710,8 @@ func cmdReproduce(args []string) error {
 		fmt.Printf("%s expected=%s actual=%s %s\n", row.ScenarioID, row.Expected, row.Actual, row.Status)
 	}
 
+	printCause(outcome)
+
 	if outcome.Reproduced {
 		fmt.Printf("reproduced: all %d verdicts match\n", len(outcome.Rows))
 	} else {
@@ -723,6 +727,12 @@ func cmdReproduce(args []string) error {
 	}
 
 	return nil
+}
+
+func printCause(outcome reproduce.Outcome) {
+	if !outcome.Reproduced && outcome.Cause != "" {
+		fmt.Printf("cause: %s\n", outcome.Cause)
+	}
 }
 
 func writeOutcome(dir string, outcome reproduce.Outcome) error {

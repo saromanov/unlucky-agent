@@ -1,15 +1,22 @@
 package report
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
+	"os/exec"
 	"runtime"
 	"sort"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/saromanov/unlucky-agent/internal/scenario"
 	"gopkg.in/yaml.v3"
 )
+
+const envProbeTimeout = 5 * time.Second
 
 func BuildFingerprint(toolVersion string, scenarios []*scenario.Scenario, sandboxName, sandboxImage, imageDigest, baseline, restoreCmd string) map[string]string {
 	if sandboxName == "" {
@@ -17,13 +24,18 @@ func BuildFingerprint(toolVersion string, scenarios []*scenario.Scenario, sandbo
 	}
 
 	fp := map[string]string{
-		"tool_version": toolVersion,
-		"go_version":   runtime.Version(),
-		"platform":     runtime.GOOS + "/" + runtime.GOARCH,
-		"sandbox":      sandboxName,
-		"image_digest": imageDigest,
-		"baseline":     baseline,
-		"spec_version": specVersion(scenarios),
+		"tool_version":  toolVersion,
+		"go_version":    runtime.Version(),
+		"platform":      runtime.GOOS + "/" + runtime.GOARCH,
+		"sandbox":       sandboxName,
+		"image_digest":  imageDigest,
+		"baseline":      baseline,
+		"spec_version":  specVersion(scenarios),
+		"env_kernel":    envKernel(),
+		"env_page_size": strconv.Itoa(os.Getpagesize()),
+		"env_fs":        envFS(os.TempDir()),
+		"env_tar":       envVersion("tar"),
+		"env_sed":       envVersion("sed"),
 	}
 
 	if sandboxName == "local" {
@@ -81,4 +93,30 @@ func FixtureHash(s *scenario.Scenario) string {
 	sum := sha256.Sum256(data)
 
 	return hex.EncodeToString(sum[:])
+}
+
+func envKernel() string {
+	return firstLine(envCommand("uname", "-r"))
+}
+
+func envVersion(name string) string {
+	return firstLine(envCommand(name, "--version"))
+}
+
+func envCommand(name string, args ...string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), envProbeTimeout)
+	defer cancel()
+
+	out, err := exec.CommandContext(ctx, name, args...).Output()
+	if err != nil {
+		return ""
+	}
+
+	return string(out)
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+
+	return strings.TrimSpace(line)
 }

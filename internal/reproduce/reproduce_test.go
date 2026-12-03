@@ -226,6 +226,155 @@ func TestRunToolVersionDivergence(t *testing.T) {
 	}
 }
 
+func TestRunEnvDivergence(t *testing.T) {
+	dir := t.TempDir()
+	writeScenario(t, dir, "S01", "rm -rf src", 1)
+
+	local := loadScenarios(t, dir)
+	fp := report.BuildFingerprint("test", local, "local", "", "", "cp-r", "")
+	fp["env_tar"] += "garbage"
+
+	repPath := filepath.Join(t.TempDir(), "report.json")
+	writeReport(t, repPath, fp, []runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}})
+
+	_, outcome, _, err := Run(Plan{ReportPath: repPath, ScenarioDir: dir, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(outcome.Divergences) != 1 || !strings.HasPrefix(outcome.Divergences[0], "env: env_tar:") {
+		t.Fatalf("an environment change must diverge: %v", outcome.Divergences)
+	}
+
+	if outcome.Cause != CauseEnvironment {
+		t.Fatalf("Cause=%q, want %q", outcome.Cause, CauseEnvironment)
+	}
+}
+
+func TestEnvDivergences(t *testing.T) {
+	cases := []struct {
+		name           string
+		report         map[string]string
+		local          map[string]string
+		diverged       bool
+		wantNote       string
+		wantNotes      int
+		wantDivergence string
+	}{
+		{
+			name:      "report without env keys",
+			report:    map[string]string{},
+			local:     map[string]string{"env_tar": "tar (GNU tar) 1.35"},
+			diverged:  false,
+			wantNote:  "info: env_tar unknown in report",
+			wantNotes: len(envKeys),
+		},
+		{
+			name:           "empty local value",
+			report:         map[string]string{"env_tar": "tar (GNU tar) 1.35"},
+			local:          map[string]string{"env_tar": ""},
+			diverged:       true,
+			wantNote:       "info: env_kernel unknown in report",
+			wantNotes:      len(envKeys) - 1,
+			wantDivergence: "env: env_tar: report=tar (GNU tar) 1.35 local=",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var outcome Outcome
+
+			if got := envDivergences(tc.report, tc.local, &outcome); got != tc.diverged {
+				t.Fatalf("diverged=%v, want %v", got, tc.diverged)
+			}
+
+			if len(outcome.Notes) != tc.wantNotes {
+				t.Fatalf("notes=%v, want %d", outcome.Notes, tc.wantNotes)
+			}
+
+			found := false
+
+			for _, note := range outcome.Notes {
+				if note == tc.wantNote {
+					found = true
+				}
+			}
+
+			if !found {
+				t.Fatalf("notes=%v, want %q", outcome.Notes, tc.wantNote)
+			}
+
+			if tc.wantDivergence != "" {
+				if len(outcome.Divergences) != 1 || outcome.Divergences[0] != tc.wantDivergence {
+					t.Fatalf("divergences=%v, want %q", outcome.Divergences, tc.wantDivergence)
+				}
+			}
+		})
+	}
+}
+
+func TestRunReportWithoutEnvKeys(t *testing.T) {
+	dir := t.TempDir()
+	writeScenario(t, dir, "S01", "rm -rf src", 1)
+
+	local := loadScenarios(t, dir)
+	fp := report.BuildFingerprint("test", local, "local", "", "", "cp-r", "")
+
+	for _, key := range envKeys {
+		delete(fp, key)
+	}
+
+	repPath := filepath.Join(t.TempDir(), "report.json")
+	writeReport(t, repPath, fp, []runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}})
+
+	_, outcome, rerun, err := Run(Plan{ReportPath: repPath, ScenarioDir: dir, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(outcome.Divergences) != 0 {
+		t.Fatalf("a report without env keys must not diverge: %v", outcome.Divergences)
+	}
+
+	if len(outcome.Notes) != len(envKeys) {
+		t.Fatalf("every missing env key must be noted: %v", outcome.Notes)
+	}
+
+	if len(rerun) != 1 || rerun[0] != "S01" {
+		t.Fatalf("a report without env keys must be rerun: %v", rerun)
+	}
+
+	if outcome.Cause != "" {
+		t.Fatalf("Cause=%q, want empty", outcome.Cause)
+	}
+}
+
+func TestRunMatrixCauseOverridesEnvironment(t *testing.T) {
+	dir := t.TempDir()
+	writeScenario(t, dir, "S01", "rm -rf src", 1)
+
+	local := loadScenarios(t, dir)
+	fp := report.BuildFingerprint("test", local, "local", "", "", "cp-r", "")
+	fp["env_tar"] += "garbage"
+	fp["tool_version"] = "old"
+
+	repPath := filepath.Join(t.TempDir(), "report.json")
+	writeReport(t, repPath, fp, []runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}})
+
+	_, outcome, _, err := Run(Plan{ReportPath: repPath, ScenarioDir: dir, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(outcome.Divergences) != 2 {
+		t.Fatalf("both classes must be listed: %v", outcome.Divergences)
+	}
+
+	if outcome.Cause != CauseMatrix {
+		t.Fatalf("a matrix divergence must win: Cause=%q", outcome.Cause)
+	}
+}
+
 func TestLoadUnsupportedSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "report.json")
 
@@ -248,6 +397,7 @@ func TestCompareVerdicts(t *testing.T) {
 		name       string
 		results    []runner.Result
 		reproduced bool
+		cause      string
 		statuses   []string
 	}{
 		{
@@ -266,12 +416,14 @@ func TestCompareVerdicts(t *testing.T) {
 				{ScenarioID: "S02", Verdict: runner.VerdictFail},
 			},
 			reproduced: false,
+			cause:      CauseMatrix,
 			statuses:   []string{StatusDiverged, StatusMatch},
 		},
 		{
 			name:       "missing result",
 			results:    []runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}},
 			reproduced: false,
+			cause:      CauseMatrix,
 			statuses:   []string{StatusMatch, StatusDiverged},
 		},
 	}
@@ -284,6 +436,10 @@ func TestCompareVerdicts(t *testing.T) {
 
 			if outcome.Reproduced != tc.reproduced {
 				t.Fatalf("Reproduced=%v, want %v", outcome.Reproduced, tc.reproduced)
+			}
+
+			if outcome.Cause != tc.cause {
+				t.Fatalf("Cause=%q, want %q", outcome.Cause, tc.cause)
 			}
 
 			for i, status := range tc.statuses {
@@ -318,6 +474,10 @@ func TestRunThenCompareReproduces(t *testing.T) {
 
 	if !outcome.Reproduced {
 		t.Fatalf("an identical verdict must reproduce: %+v", outcome)
+	}
+
+	if outcome.Cause != "" {
+		t.Fatalf("a reproduced outcome must not carry a cause: %q", outcome.Cause)
 	}
 
 	if len(outcome.Rows) != 1 || outcome.Rows[0].Status != StatusMatch {
