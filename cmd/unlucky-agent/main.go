@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -69,6 +70,8 @@ func run(args []string) error {
 		return cmdDoctor(args[1:])
 	case "adapter":
 		return cmdAdapter(args[1:])
+	case "report":
+		return cmdReport(args[1:])
 	case "baselines":
 		fmt.Println(strings.Join(baseline.Names(), "\n"))
 
@@ -96,6 +99,9 @@ func usage() {
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
+  unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1
+  unlucky-agent report render out/report.json [-o report.md]
+  unlucky-agent report merge out/shard1/report.json out/shard2/report.json -o out/merged.json
   unlucky-agent reproduce out/report.json -dir scenarios -out out/
   unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
   unlucky-agent adapter dirsnapshot
@@ -295,6 +301,70 @@ func cmdAdapter(args []string) error {
 	return adapter.ServeDirsnapshot(os.Stdin, os.Stdout)
 }
 
+func parseShard(spec string) (int, int, error) {
+	if spec == "" {
+		return 0, 0, nil
+	}
+
+	parts := strings.Split(spec, "/")
+	if len(parts) != 2 {
+		return 0, 0, fmt.Errorf("run: -shard must be i/n, got %q", spec)
+	}
+
+	index, indexErr := strconv.Atoi(parts[0])
+	count, countErr := strconv.Atoi(parts[1])
+
+	if indexErr != nil || countErr != nil || count < 1 || index < 1 || index > count {
+		return 0, 0, fmt.Errorf("run: invalid shard %q, want 1 <= i <= n", spec)
+	}
+
+	return index, count, nil
+}
+
+func shardFilter(scenarios []*scenario.Scenario, index, count int) []*scenario.Scenario {
+	out := make([]*scenario.Scenario, 0, len(scenarios)/count+1)
+
+	for i, s := range scenarios {
+		if i%count == index-1 {
+			out = append(out, s)
+		}
+	}
+
+	return out
+}
+
+func skipScenarios(scenarios []*scenario.Scenario, spec string) []*scenario.Scenario {
+	if strings.TrimSpace(spec) == "" {
+		return scenarios
+	}
+
+	skip := make(map[string]bool)
+
+	for id := range strings.SplitSeq(spec, ",") {
+		skip[strings.TrimSpace(id)] = true
+	}
+
+	out := make([]*scenario.Scenario, 0, len(scenarios))
+
+	for _, s := range scenarios {
+		if !skip[s.ID] {
+			out = append(out, s)
+		}
+	}
+
+	return out
+}
+
+func reportIDFor(started time.Time, shardIndex, shardCount int) string {
+	id := fmt.Sprintf("run-%d", started.Unix())
+
+	if shardCount > 0 {
+		id += fmt.Sprintf("-shard%d", shardIndex)
+	}
+
+	return id
+}
+
 func cmdRun(args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	scenarioPath := fs.String("scenario", "", "scenario file")
@@ -312,6 +382,8 @@ func cmdRun(args []string) error {
 	adapterCmd := fs.String("adapter", "", "adapter command; replaces -baseline and -restore")
 	registryPath := fs.String("registry", "", "adapter registry file")
 	adapterID := fs.String("adapter-id", "", "adapter id from the registry")
+	shardSpec := fs.String("shard", "", "run shard i/n of the scenario matrix (requires -all)")
+	skipSpec := fs.String("skip", "", "comma-separated scenario ids to skip")
 
 	memory := fs.Int("memory", sandbox.DefaultMemoryMB, "sandbox memory floor in MB (container drivers, scenarios may raise it)")
 
@@ -364,6 +436,27 @@ func cmdRun(args []string) error {
 		return err
 	}
 
+	shardIndex, shardCount, err := parseShard(*shardSpec)
+	if err != nil {
+		return err
+	}
+
+	if shardCount > 0 && !*all {
+		return errors.New("run: -shard requires -all")
+	}
+
+	scenarios = skipScenarios(scenarios, *skipSpec)
+
+	if shardCount > 0 {
+		scenarios = shardFilter(scenarios, shardIndex, shardCount)
+
+		if len(scenarios) == 0 {
+			return fmt.Errorf("run: shard %d/%d has no scenarios", shardIndex, shardCount)
+		}
+
+		fmt.Printf("shard %d/%d: %d scenarios\n", shardIndex, shardCount, len(scenarios))
+	}
+
 	started := time.Now()
 	imageDigest := ""
 
@@ -407,7 +500,7 @@ func cmdRun(args []string) error {
 		return err
 	}
 
-	rep := report.New(fmt.Sprintf("run-%d", started.Unix()), version, baselineLabel, started, results, fp)
+	rep := report.New(reportIDFor(started, shardIndex, shardCount), version, baselineLabel, started, results, fp)
 
 	jsonPath := filepath.Join(*outDir, "report.json")
 
@@ -463,6 +556,35 @@ type runSpec struct {
 	adapterPin  string
 }
 
+func skipReason(s *scenario.Scenario, spec runSpec) string {
+	switch spec.sandboxMode {
+	case "docker", "incus", "cube":
+		if runner.FitsResources(s, spec.memory) {
+			return ""
+		}
+
+		return fmt.Sprintf("scenario does not fit the sandbox resources (memory=%d, disk=%d); raise -memory or run on a larger host",
+			s.Resources.MemoryMB, s.Resources.DiskMB)
+	default:
+		need := int64(s.Resources.DiskMB) * 3 * 1024 * 1024
+		if need <= 0 {
+			return ""
+		}
+
+		available, err := runner.AvailableDiskBytes(os.TempDir())
+		if err != nil {
+			return ""
+		}
+
+		if available >= need {
+			return ""
+		}
+
+		return fmt.Sprintf("scenario does not fit the host disk (need %d MB, available %d MB); free disk space or run on a larger host",
+			s.Resources.DiskMB*3, available/(1024*1024))
+	}
+}
+
 func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Result, error) {
 	dockerMode := spec.sandboxMode == "docker"
 	incusMode := spec.sandboxMode == "incus"
@@ -471,6 +593,22 @@ func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Res
 	results := make([]runner.Result, 0, len(scenarios))
 
 	for _, s := range scenarios {
+		if reason := skipReason(s, spec); reason != "" {
+			res := runner.Result{
+				ScenarioID: s.ID,
+				Title:      s.Title,
+				Baseline:   spec.baseline,
+				Sandbox:    spec.sandboxMode,
+				Verdict:    runner.VerdictSkipped,
+				Reason:     reason,
+			}
+
+			fmt.Printf("%s %-4s sandbox=%s %s\n", res.ScenarioID, res.Verdict, res.Sandbox, res.Reason)
+			results = append(results, res)
+
+			continue
+		}
+
 		runs := make([]*runner.Result, 0, spec.repeat)
 
 		for range spec.repeat {
@@ -821,6 +959,182 @@ func printCause(outcome reproduce.Outcome) {
 	if !outcome.Reproduced && outcome.Cause != "" {
 		fmt.Printf("cause: %s\n", outcome.Cause)
 	}
+}
+
+func cmdReport(args []string) error {
+	if len(args) == 0 {
+		return errors.New("report: expected subcommand render or merge")
+	}
+
+	switch args[0] {
+	case "render":
+		return cmdReportRender(args[1:])
+	case "merge":
+		return cmdReportMerge(args[1:])
+	default:
+		return fmt.Errorf("report: unknown subcommand %q", args[0])
+	}
+}
+
+func splitFlags(args []string) ([]string, []string) {
+	var flags, paths []string
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+
+		if !strings.HasPrefix(arg, "-") {
+			paths = append(paths, arg)
+
+			continue
+		}
+
+		flags = append(flags, arg)
+
+		if !strings.Contains(arg, "=") && i+1 < len(args) {
+			i++
+			flags = append(flags, args[i])
+		}
+	}
+
+	return flags, paths
+}
+
+func cmdReportRender(args []string) error {
+	fs := flag.NewFlagSet("report render", flag.ExitOnError)
+	out := fs.String("o", "", "markdown output path")
+
+	flags, paths := splitFlags(args)
+
+	if err := fs.Parse(flags); err != nil {
+		return err
+	}
+
+	if len(paths) == 0 {
+		return errors.New("report render: report path is required")
+	}
+
+	reportPath := paths[0]
+
+	rep, err := report.Load(reportPath)
+	if err != nil {
+		return err
+	}
+
+	if rep.Schema != report.Schema {
+		return fmt.Errorf("report render: unsupported report schema %d", rep.Schema)
+	}
+
+	if *out == "" {
+		*out = markdownPathFor(reportPath)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+		return err
+	}
+
+	mf, err := os.Create(*out)
+	if err != nil {
+		return err
+	}
+
+	if err := report.WriteMarkdown(mf, rep); err != nil {
+		mf.Close()
+
+		return err
+	}
+
+	if err := mf.Close(); err != nil {
+		return err
+	}
+
+	fmt.Printf("rendered: %s\n", *out)
+
+	return nil
+}
+
+func cmdReportMerge(args []string) error {
+	fs := flag.NewFlagSet("report merge", flag.ExitOnError)
+	out := fs.String("o", "", "merged JSON output path")
+	mdOut := fs.String("md", "", "merged Markdown output path")
+	id := fs.String("id", "", "merged report id")
+
+	flags, paths := splitFlags(args)
+
+	if err := fs.Parse(flags); err != nil {
+		return err
+	}
+
+	if len(paths) == 0 {
+		return errors.New("report merge: at least one report is required")
+	}
+
+	if *out == "" {
+		return errors.New("report merge: -o is required")
+	}
+
+	reports := make([]*report.Report, 0, len(paths))
+
+	for _, path := range paths {
+		rep, err := report.Load(path)
+		if err != nil {
+			return err
+		}
+
+		reports = append(reports, rep)
+	}
+
+	mergedID := *id
+	if mergedID == "" {
+		mergedID = fmt.Sprintf("merged-%d", time.Now().Unix())
+	}
+
+	merged, err := report.Merge(reports, mergedID)
+	if err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+		return err
+	}
+
+	if err := report.WriteJSON(*out, merged); err != nil {
+		return err
+	}
+
+	if *mdOut == "" {
+		*mdOut = markdownPathFor(*out)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(*mdOut), 0o755); err != nil {
+		return err
+	}
+
+	mf, err := os.Create(*mdOut)
+	if err != nil {
+		return err
+	}
+
+	if err := report.WriteMarkdown(mf, merged); err != nil {
+		mf.Close()
+
+		return err
+	}
+
+	if err := mf.Close(); err != nil {
+		return err
+	}
+
+	fmt.Printf("merged: %s, %s (%d scenarios)\n", *out, *mdOut, len(merged.Results))
+
+	return nil
+}
+
+func markdownPathFor(path string) string {
+	if base, ok := strings.CutSuffix(path, ".json"); ok {
+		return base + ".md"
+	}
+
+	return path + ".md"
 }
 
 func cmdDoctor(args []string) error {

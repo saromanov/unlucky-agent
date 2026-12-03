@@ -109,6 +109,31 @@ verdict divergence; a matrix divergence wins when both classes are present. A re
 `env_*` key is not a divergence: it is noted as `info: env_tar unknown in report` and compared on
 the keys it has.
 
+## CI: sharding and merging
+
+Heavy scenarios can run on separate CI nodes. `-shard i/n` keeps every n-th scenario of the sorted
+`LoadDir` list (scenario index `% n == i-1`), requires `-all`, and suffixes the report id with
+`-shard<i>`. The fingerprint stays per shard; merging is a separate step.
+
+```sh
+./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1
+./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -shard 2/3 -out out/shard2
+./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -shard 3/3 -out out/shard3
+./bin/unlucky-agent report merge out/shard1/report.json out/shard2/report.json out/shard3/report.json -o out/merged.json
+./bin/unlucky-agent report render out/merged.json
+```
+
+`report merge` accepts reports with the same schema, baseline, `spec_version` and static
+fingerprint (the `fixture_hash:*` and `seed:*` keys may differ per shard), and disjoint scenario
+ids. Results are sorted by scenario id; `started_at` is the minimum and `finished_at` the maximum.
+`report render` re-renders the Markdown from an existing JSON without rerunning anything, and a
+merged report reproduces as a whole with `reproduce`.
+
+Scenarios that cannot fit the sandbox are recorded as `SKIPPED_UNSUPPORTED` instead of failing with
+`ENOSPC`: the docker/incus/cube check compares `scenario.memory_mb` and the tmpfs sizes with
+`-memory`, the local driver checks free space under the temp directory (three times `disk_mb`).
+Raise `-memory` or run on a larger host. `-skip S06,S19,S20` excludes scenario ids from a run.
+
 ## Testing your own tool (adapters)
 
 An adapter is a separate executable that speaks line-delimited JSON over stdio. The bench writes

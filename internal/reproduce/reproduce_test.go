@@ -484,3 +484,35 @@ func TestRunThenCompareReproduces(t *testing.T) {
 		t.Fatalf("the row must match: %v", outcome.Rows)
 	}
 }
+
+func TestMergedReportReproduces(t *testing.T) {
+	base := func() map[string]string {
+		return map[string]string{
+			"tool_version": "test",
+			"sandbox":      "local",
+			"baseline":     "cp-r",
+			"spec_version": "1",
+		}
+	}
+
+	one := report.New("run-1", "test", "cp-r", time.Now(),
+		[]runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}}, base())
+	two := report.New("run-2", "test", "cp-r", time.Now(),
+		[]runner.Result{{ScenarioID: "S02", Verdict: runner.VerdictPass}}, base())
+
+	merged, err := report.Merge([]*report.Report{one, two}, "merged-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var outcome Outcome
+
+	CompareVerdicts(&outcome, merged, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass},
+		{ScenarioID: "S02", Verdict: runner.VerdictPass},
+	})
+
+	if !outcome.Reproduced || len(outcome.Rows) != 2 {
+		t.Fatalf("a merged report must reproduce as a whole: %+v", outcome)
+	}
+}
