@@ -37,6 +37,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Driver parity: a gated `UNLUCKY_DOCKER_TESTS=1` runner test runs the same inline scenario on the
   local and docker drivers and asserts equal verdicts. The docker work tmpfs is mounted with
   `exec` so `cmdshim` can run damage steps in the container.
+- Adapter protocol: external rollback tools run as separate processes over line-delimited JSON
+  stdio (`handshake`, `prepare`, `checkpoint`, `restore`, `attribution`, `teardown`). The `adapter`
+  baseline drives such a tool, `-adapter '<command>'` starts it directly and
+  `-registry`/`-adapter-id` resolves it from `adapters.yaml` with a version pin. A protocol
+  mismatch or a `version_pin` mismatch is an explicit `ERROR`; a crash mid-call reports the call
+  name and the stderr tail instead of hanging. The built-in `unlucky-agent adapter dirsnapshot`
+  reference adapter checkpoints `work` and `home` into a directory and restores them, including
+  the `preserve` list, so it passes S02, S04, S05, S21 and the repeated restore in S15.
 
 ## [0.2.0] - Unreleased
 

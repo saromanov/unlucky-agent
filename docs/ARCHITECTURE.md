@@ -217,6 +217,10 @@ adapters:
 The adapter version is part of the run fingerprint. A mismatch between `version_pin` and the
 actual version is an `ERROR`, not a warning.
 
+The implementation lives in `internal/adapter`: `Client` spawns the adapter, runs the handshake
+and bounds every call by the context; the runner drives it through the `adapter` baseline, and the
+`dirsnapshot` built-in is served by `unlucky-agent adapter dirsnapshot`.
+
 ## 7. Sandbox
 
 ### 7.1. Layout inside the container
