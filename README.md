@@ -57,6 +57,22 @@ Run against your own rollback command:
   -restore 'tar -xpf /tmp/snapshot.tar' -out out/custom
 ```
 
+## Doctor
+
+Check the host before a run: tool versions, kernel, page size, the filesystem of the temp
+directory, the sandbox driver and image, and the scenario directory.
+
+```sh
+./bin/unlucky-agent doctor
+./bin/unlucky-agent doctor -sandbox docker
+./bin/unlucky-agent doctor -sandbox incus -json
+```
+
+Every line is `ok:   <name>: <detail>` or `fail: <name>: <detail> (hint: <fix>)`; the command
+exits 1 when any check fails. The docker check verifies the daemon and the image digest, the incus
+check the binary and the image, and the cube check only `CUBE_ENDPOINT`. `-json` prints the same
+result as JSON.
+
 ## Reproducibility
 
 Every report carries a fingerprint of the environment and of the fixture inputs: `run.fingerprint`
