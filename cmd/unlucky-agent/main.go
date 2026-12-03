@@ -102,6 +102,7 @@ func usage() {
   unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1
   unlucky-agent report render out/report.json [-o report.md]
   unlucky-agent report merge out/shard1/report.json out/shard2/report.json -o out/merged.json
+  unlucky-agent report check out/report.json [-fail-on FLAKY,ERROR]
   unlucky-agent reproduce out/report.json -dir scenarios -out out/
   unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
   unlucky-agent adapter dirsnapshot
@@ -971,6 +972,8 @@ func cmdReport(args []string) error {
 		return cmdReportRender(args[1:])
 	case "merge":
 		return cmdReportMerge(args[1:])
+	case "check":
+		return cmdReportCheck(args[1:])
 	default:
 		return fmt.Errorf("report: unknown subcommand %q", args[0])
 	}
@@ -1125,6 +1128,50 @@ func cmdReportMerge(args []string) error {
 	}
 
 	fmt.Printf("merged: %s, %s (%d scenarios)\n", *out, *mdOut, len(merged.Results))
+
+	return nil
+}
+
+func cmdReportCheck(args []string) error {
+	fs := flag.NewFlagSet("report check", flag.ExitOnError)
+	failOn := fs.String("fail-on", "FLAKY,ERROR", "comma-separated verdicts that fail the check")
+
+	flags, paths := splitFlags(args)
+
+	if err := fs.Parse(flags); err != nil {
+		return err
+	}
+
+	if len(paths) == 0 {
+		return errors.New("report check: report path is required")
+	}
+
+	rep, err := report.Load(paths[0])
+	if err != nil {
+		return err
+	}
+
+	if rep.Schema != report.Schema {
+		return fmt.Errorf("report check: unsupported report schema %d", rep.Schema)
+	}
+
+	var verdicts []string
+
+	if *failOn != "" {
+		verdicts = strings.Split(*failOn, ",")
+	}
+
+	offending := report.Check(rep, verdicts)
+
+	if len(offending) > 0 {
+		for _, line := range offending {
+			fmt.Println(line)
+		}
+
+		return fmt.Errorf("report check: %d offending verdict(s)", len(offending))
+	}
+
+	fmt.Printf("report check: ok (%d results)\n", len(rep.Results))
 
 	return nil
 }

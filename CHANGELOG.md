@@ -54,6 +54,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unfit scenarios are recorded as `SKIPPED_UNSUPPORTED` with a readable reason instead of failing
   with `ENOSPC`: container drivers compare the scenario memory and tmpfs sizes with `-memory`, the
   local driver checks free space under the temp directory against three times `disk_mb`.
+- CI: Linux and macOS unit jobs (gofumpt, vet, `go test -race`), plus a Linux e2e job running the
+  `none` and `cp-r` matrices with `-repeat 5`, `report check` (fails on `FLAKY`/`ERROR` and on any
+  `PASS` in the `none` matrix), a `reproduce` of the `cp-r` report and artifact upload. A docker
+  matrix runs on pushes to `main`. `report check <report.json> [-fail-on FLAKY,ERROR]` exits 1 with
+  one line per offending scenario.
 
 ## [0.2.0] - Unreleased
 
