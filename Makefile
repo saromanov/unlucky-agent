@@ -1,6 +1,6 @@
 BIN := bin/unlucky-agent
 PKG := ./...
-VERSION ?= 0.1.0-dev
+VERSION ?= 0.2.0-dev
 LDFLAGS := -s -w -X main.version=$(VERSION)
 GOFUMPT := go run mvdan.cc/gofumpt@latest
 
