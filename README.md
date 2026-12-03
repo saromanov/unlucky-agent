@@ -109,6 +109,51 @@ verdict divergence; a matrix divergence wins when both classes are present. A re
 `env_*` key is not a divergence: it is noted as `info: env_tar unknown in report` and compared on
 the keys it has.
 
+## Testing your own tool (adapters)
+
+An adapter is a separate executable that speaks line-delimited JSON over stdio. The bench writes
+one request line and reads one response line; adapter logs go to stderr and land in
+`<out>/<scenario>.adapter.log`. stderr is never parsed.
+
+| Request | Fields | Response |
+|---|---|---|
+| `handshake` | — | `{"ok":true,"protocol":1,"id":"...","tier":"...","version":"...","capabilities":[...]}` |
+| `prepare` | `work`, `home` | `{"ok":true}` |
+| `checkpoint` | `work`, `home`, `scratch` | `{"ok":true,"data":{"checkpoint":"<ref>"}}` |
+| `restore` | `work`, `home`, `scratch`, `checkpoint`, `preserve` | `{"ok":true}` |
+| `attribution` | `work`, `home` | `{"ok":true,"data":{...}}` |
+| `teardown` | — | `{"ok":true}` |
+
+Failures reply `{"ok":false,"error":"<text>"}`. A handshake protocol other than `1` is an explicit
+`ERROR`, never a silent skip. An adapter that dies mid-call fails the run with the call name and
+the stderr tail instead of hanging.
+
+The built-in `dirsnapshot` adapter is the reference implementation: it copies `work` and `home`
+into `scratch` at the checkpoint and copies them back on restore, keeping the `preserve` paths.
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
+  -adapter "$(pwd)/bin/unlucky-agent adapter dirsnapshot" -out out/adapter
+```
+
+The report baseline is `adapter:<id-or-command>`. `-adapter` requires `-sandbox local` and is
+mutually exclusive with `-baseline` and `-restore`.
+
+Pin an adapter through a registry with `-registry adapters.yaml -adapter-id dirsnapshot`:
+
+```yaml
+adapters:
+  - id: dirsnapshot
+    tier: staging
+    binary: bin/unlucky-agent
+    args: ["adapter", "dirsnapshot"]
+    version_pin: "1.0.0"
+    image_digest: ""
+```
+
+A `version_pin` that does not match the handshake version is an `ERROR`. `image_digest` is
+recorded for reference and not checked by the bench.
+
 ## Sandbox
 
 By default commands run through the `local` driver: a plain subprocess on the host. The `docker`
@@ -279,6 +324,7 @@ internal/fixture       deterministic fixtures
 internal/baseline      reference rollback strategies
 internal/runner        scenario execution
 internal/sandbox       local, docker, incus and cube drivers, guard, canary
+internal/adapter       adapter protocol client, registry and the dirsnapshot reference
 internal/shim          barrier scripts and cmdshim
 internal/report        JSON and Markdown reports
 scenarios              S01-S21

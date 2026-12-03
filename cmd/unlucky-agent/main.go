@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/saromanov/unlucky-agent/internal/adapter"
 	"github.com/saromanov/unlucky-agent/internal/baseline"
 	"github.com/saromanov/unlucky-agent/internal/doctor"
 	"github.com/saromanov/unlucky-agent/internal/manifest"
@@ -66,6 +67,8 @@ func run(args []string) error {
 		return cmdReproduce(args[1:])
 	case "doctor":
 		return cmdDoctor(args[1:])
+	case "adapter":
+		return cmdAdapter(args[1:])
 	case "baselines":
 		fmt.Println(strings.Join(baseline.Names(), "\n"))
 
@@ -95,6 +98,8 @@ func usage() {
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
   unlucky-agent reproduce out/report.json -dir scenarios -out out/
   unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
+  unlucky-agent adapter dirsnapshot
+  unlucky-agent run -scenario scenarios/S02.yaml -adapter '<command>' -out out/
   unlucky-agent version
 `)
 }
@@ -243,6 +248,53 @@ func printChanges(kind string, changes []oracle.Change) {
 	}
 }
 
+func resolveAdapter(command, registryPath, id string) ([]string, string, string, error) {
+	if command != "" {
+		if id != "" || registryPath != "" {
+			return nil, "", "", errors.New("run: -adapter and -registry are mutually exclusive")
+		}
+
+		fields := strings.Fields(command)
+		if len(fields) == 0 {
+			return nil, "", "", errors.New("run: -adapter command is empty")
+		}
+
+		return fields, "adapter:" + filepath.Base(fields[0]), "", nil
+	}
+
+	if id == "" {
+		if registryPath != "" {
+			return nil, "", "", errors.New("run: -registry requires -adapter-id")
+		}
+
+		return nil, "", "", nil
+	}
+
+	if registryPath == "" {
+		return nil, "", "", errors.New("run: -adapter-id requires -registry")
+	}
+
+	registry, err := adapter.LoadRegistry(registryPath)
+	if err != nil {
+		return nil, "", "", err
+	}
+
+	entry, err := registry.Find(id)
+	if err != nil {
+		return nil, "", "", err
+	}
+
+	return entry.Command(), "adapter:" + entry.ID, entry.VersionPin, nil
+}
+
+func cmdAdapter(args []string) error {
+	if len(args) == 0 || args[0] != "dirsnapshot" {
+		return errors.New("adapter: expected the dirsnapshot subcommand")
+	}
+
+	return adapter.ServeDirsnapshot(os.Stdin, os.Stdout)
+}
+
 func cmdRun(args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	scenarioPath := fs.String("scenario", "", "scenario file")
@@ -257,6 +309,9 @@ func cmdRun(args []string) error {
 	sandboxMode := fs.String("sandbox", "local", "sandbox driver: local, docker, incus or cube")
 	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
 	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
+	adapterCmd := fs.String("adapter", "", "adapter command; replaces -baseline and -restore")
+	registryPath := fs.String("registry", "", "adapter registry file")
+	adapterID := fs.String("adapter-id", "", "adapter id from the registry")
 
 	memory := fs.Int("memory", sandbox.DefaultMemoryMB, "sandbox memory floor in MB (container drivers, scenarios may raise it)")
 
@@ -271,6 +326,29 @@ func cmdRun(args []string) error {
 
 	if *repeat < 1 {
 		return errors.New("run: -repeat must be >= 1")
+	}
+
+	adapterCommand, baselineLabel, versionPin, err := resolveAdapter(*adapterCmd, *registryPath, *adapterID)
+	if err != nil {
+		return err
+	}
+
+	if len(adapterCommand) > 0 {
+		if *restoreCmd != "" {
+			return errors.New("run: -adapter and -restore are mutually exclusive")
+		}
+
+		if *baselineName != "none" {
+			return errors.New("run: -adapter and -baseline are mutually exclusive")
+		}
+
+		if *sandboxMode != "local" {
+			return errors.New("run: -adapter requires -sandbox local")
+		}
+
+		*baselineName = "adapter"
+	} else {
+		baselineLabel = *baselineName
 	}
 
 	if err := checkBaseline(*sandboxMode, *baselineName); err != nil {
@@ -297,7 +375,7 @@ func cmdRun(args []string) error {
 	}
 
 	fp := report.BuildFingerprint(version, scenarios, *sandboxMode,
-		sandboxImageName(*sandboxMode, *image, *incusImage, cubeCfg.TemplateID), imageDigest, *baselineName, *restoreCmd)
+		sandboxImageName(*sandboxMode, *image, *incusImage, cubeCfg.TemplateID), imageDigest, baselineLabel, *restoreCmd)
 
 	var can *sandbox.Canary
 
@@ -322,12 +400,14 @@ func cmdRun(args []string) error {
 		incusImage:  *incusImage,
 		memory:      *memory,
 		cube:        cubeCfg,
+		adapterCmd:  adapterCommand,
+		adapterPin:  versionPin,
 	})
 	if err != nil {
 		return err
 	}
 
-	rep := report.New(fmt.Sprintf("run-%d", started.Unix()), version, *baselineName, started, results, fp)
+	rep := report.New(fmt.Sprintf("run-%d", started.Unix()), version, baselineLabel, started, results, fp)
 
 	jsonPath := filepath.Join(*outDir, "report.json")
 
@@ -379,6 +459,8 @@ type runSpec struct {
 	incusImage  string
 	memory      int
 	cube        sandbox.CubeConfig
+	adapterCmd  []string
+	adapterPin  string
 }
 
 func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Result, error) {
@@ -393,12 +475,14 @@ func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Res
 
 		for range spec.repeat {
 			cfg := runner.Config{
-				Scenario:   s,
-				Baseline:   spec.baseline,
-				RestoreCmd: spec.restoreCmd,
-				OutDir:     spec.outDir,
-				Keep:       spec.keep,
-				Timeout:    spec.timeout,
+				Scenario:          s,
+				Baseline:          spec.baseline,
+				RestoreCmd:        spec.restoreCmd,
+				OutDir:            spec.outDir,
+				Keep:              spec.keep,
+				Timeout:           spec.timeout,
+				AdapterCmd:        spec.adapterCmd,
+				AdapterVersionPin: spec.adapterPin,
 			}
 
 			if dockerMode {

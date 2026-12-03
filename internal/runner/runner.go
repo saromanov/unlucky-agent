@@ -55,12 +55,15 @@ const (
 
 // Config holds run parameters.
 type Config struct {
-	Scenario   *scenario.Scenario
-	Baseline   string
-	RestoreCmd string
-	OutDir     string
-	Keep       bool
-	Timeout    time.Duration
+	Scenario          *scenario.Scenario
+	Baseline          string
+	RestoreCmd        string
+	OutDir            string
+	Keep              bool
+	Timeout           time.Duration
+	AdapterCmd        []string
+	AdapterEnv        []string
+	AdapterVersionPin string
 	// Driver isolates scenario execution. Nil selects the local driver,
 	// which keeps the v0.1 behavior.
 	Driver sandbox.Driver
@@ -244,6 +247,20 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		return res, nil
 	}
 
+	var adapterProcess *adapterRun
+
+	if cfg.Baseline == "adapter" {
+		adapterProcess, err = startAdapterRun(ctx, cfg, work, home, filepath.Join(root, "adapter-scratch"), res)
+		if err != nil {
+			res.Verdict = VerdictError
+			res.Reason = err.Error()
+
+			return res, nil
+		}
+
+		defer adapterProcess.Close()
+	}
+
 	if err := runPreCheckpoint(ctx, drv, cfg.Scenario, cfg.Timeout); err != nil {
 		res.Verdict = VerdictError
 		res.Reason = "checkpoint pre-steps: " + err.Error()
@@ -344,6 +361,13 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 			if err := baseline.Checkpoint(fsLayout, n); err != nil {
 				return err
 			}
+		case "adapter":
+			ref, err := adapterProcess.Checkpoint(ctx)
+			if err != nil {
+				return err
+			}
+
+			adapterProcess.checkpoint = ref
 		default:
 			return nil
 		}
@@ -530,15 +554,10 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	restoreStart := time.Now()
 
 	if cfg.Scenario.Restore.Interrupt != nil {
-		if err := runInterruptRestore(ctx, drv, cfg, root, res); err != nil {
+		if err := interruptRestore(ctx, drv, cfg, root, res, adapterProcess); err != nil {
 			res.Verdict = VerdictError
 			res.Reason = err.Error()
-
-			res.RecoveryPath = restoreRecoveryPath
-
-			if cfg.RestoreCmd != "" {
-				res.RecoveryPath = externalRestoreRecoveryPath
-			}
+			res.RecoveryPath = interruptRecoveryPath(cfg)
 
 			return res, nil
 		}
@@ -598,6 +617,14 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		case cfg.Baseline == "fssnapshot":
 			if err := baseline.Restore(fsLayout, work, home, lastCheckpoint); err != nil {
+				res.Verdict = VerdictError
+				res.Reason = "restore baseline: " + err.Error()
+				res.RecoveryPath = restoreRecoveryPath
+
+				return res, nil
+			}
+		case cfg.Baseline == "adapter":
+			if err := adapterProcess.Restore(ctx, preserved); err != nil {
 				res.Verdict = VerdictError
 				res.Reason = "restore baseline: " + err.Error()
 				res.RecoveryPath = restoreRecoveryPath
@@ -749,6 +776,23 @@ func appendText(base, extra string) string {
 	return base + "; " + extra
 }
 
+func interruptRecoveryPath(cfg Config) string {
+	if cfg.RestoreCmd != "" {
+		return externalRestoreRecoveryPath
+	}
+
+	return restoreRecoveryPath
+}
+
+func interruptRestore(ctx context.Context, drv sandbox.Driver, cfg Config, root string, res *Result, adapterProcess *adapterRun) error {
+	if cfg.Baseline == "adapter" {
+		return adapterProcess.InterruptRestore(ctx, drv,
+			time.Duration(cfg.Scenario.Restore.Interrupt.KillAfterMS)*time.Millisecond, res)
+	}
+
+	return runInterruptRestore(ctx, drv, cfg, root, res)
+}
+
 func installCmdshim(work string) error {
 	path := filepath.Join(work, shim.BinPath())
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -833,6 +877,8 @@ func snapshotAreas(baselineName, root string) []string {
 		return []string{filepath.Join(root, "snapshot.tar")}
 	case "fssnapshot":
 		return baseline.SnapshotPaths(root)
+	case "adapter":
+		return []string{filepath.Join(root, "adapter-scratch")}
 	default:
 		return nil
 	}
@@ -886,7 +932,7 @@ func syncRestore(drv sandbox.Driver, baselineName, root, work, home string) erro
 	}
 
 	areas := []string{work}
-	if baselineName == "perfect" || baselineName == "fssnapshot" {
+	if baselineName == "perfect" || baselineName == "fssnapshot" || baselineName == "adapter" {
 		areas = append(areas, home)
 	}
 

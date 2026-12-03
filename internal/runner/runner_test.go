@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/saromanov/unlucky-agent/internal/adapter"
 	"github.com/saromanov/unlucky-agent/internal/baseline"
 	"github.com/saromanov/unlucky-agent/internal/manifest"
 	"github.com/saromanov/unlucky-agent/internal/oracle"
@@ -1320,5 +1321,73 @@ func TestDriverParityLocalDocker(t *testing.T) {
 
 	if local.Verdict != remote.Verdict {
 		t.Fatalf("driver verdicts diverge: local=%s docker=%s", local.Verdict, remote.Verdict)
+	}
+}
+
+func TestHelperDirsnapshotAdapter(t *testing.T) {
+	if os.Getenv("UNLUCKY_ADAPTER_HELPER") == "" {
+		t.Skip("helper process")
+	}
+
+	if err := adapter.ServeDirsnapshot(os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func runAdapterScenario(t *testing.T, id string) *Result {
+	t.Helper()
+
+	res, err := Run(context.Background(), Config{
+		Scenario:   loadScenario(t, id),
+		Baseline:   "adapter",
+		OutDir:     t.TempDir(),
+		Timeout:    2 * time.Minute,
+		AdapterCmd: []string{os.Args[0], "-test.run=TestHelperDirsnapshotAdapter"},
+		AdapterEnv: []string{"UNLUCKY_ADAPTER_HELPER=dirsnapshot"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return res
+}
+
+func TestAdapterDirsnapshotMatrix(t *testing.T) {
+	needGit(t)
+
+	for _, id := range []string{"S02", "S04", "S05", "S21"} {
+		res := runAdapterScenario(t, id)
+		if res.Verdict != VerdictPass {
+			t.Fatalf("%s must pass the dirsnapshot adapter: verdict=%s reason=%s", id, res.Verdict, res.Reason)
+		}
+
+		if res.Baseline != "adapter" {
+			t.Fatalf("%s baseline=%q", id, res.Baseline)
+		}
+	}
+
+	if res := runAdapterScenario(t, "S15"); res.Verdict != VerdictPass {
+		t.Fatalf("S15 must pass a repeated adapter restore: verdict=%s reason=%s notes=%s",
+			res.Verdict, res.Reason, res.Notes)
+	}
+}
+
+func TestAdapterVersionPinMismatch(t *testing.T) {
+	res, err := Run(context.Background(), Config{
+		Scenario:          loadScenario(t, "S02"),
+		Baseline:          "adapter",
+		OutDir:            t.TempDir(),
+		Timeout:           time.Minute,
+		AdapterCmd:        []string{os.Args[0], "-test.run=TestHelperDirsnapshotAdapter"},
+		AdapterEnv:        []string{"UNLUCKY_ADAPTER_HELPER=dirsnapshot"},
+		AdapterVersionPin: "9.9.9",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.Verdict != VerdictError || !strings.Contains(res.Reason, "does not match pin 9.9.9") {
+		t.Fatalf("a version pin mismatch must be an explicit ERROR, got %s: %s", res.Verdict, res.Reason)
 	}
 }
