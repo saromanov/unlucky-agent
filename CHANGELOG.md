@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is classified by cause: `environment` for an `env_*` divergence, `matrix` for a version, scenario
   or verdict divergence, with `matrix` winning when both are present. A report predating the
   `env_*` keys is noted as `info: env_<name> unknown in report` instead of diverging.
+- `unlucky-agent doctor`: environment diagnostics before a run — tool versions, kernel, page size,
+  temp-directory filesystem, `tar`/`sed`/`du`/`git`, the sandbox driver and image
+  (`docker`/`incus`/`cube`), and the scenario directory. Failing checks carry a hint such as
+  `make image-sandbox`, and the command exits 1 when the environment is not ready. `-json` prints
+  the result for machine consumption.
 
 ## [0.2.0] - Unreleased
 

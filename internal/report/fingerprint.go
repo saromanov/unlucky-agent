@@ -96,23 +96,35 @@ func FixtureHash(s *scenario.Scenario) string {
 }
 
 func envKernel() string {
-	return firstLine(envCommand("uname", "-r"))
+	value, _ := ProbeKernel()
+
+	return value
 }
 
 func envVersion(name string) string {
-	return firstLine(envCommand(name, "--version"))
+	value, _ := ProbeTool(name)
+
+	return value
 }
 
-func envCommand(name string, args ...string) string {
+func ProbeKernel() (string, error) {
+	return probeOutput("uname", "-r")
+}
+
+func ProbeTool(name string) (string, error) {
+	return probeOutput(name, "--version")
+}
+
+func probeOutput(name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), envProbeTimeout)
 	defer cancel()
 
 	out, err := exec.CommandContext(ctx, name, args...).Output()
 	if err != nil {
-		return ""
+		return "", err
 	}
 
-	return string(out)
+	return firstLine(string(out)), nil
 }
 
 func firstLine(s string) string {

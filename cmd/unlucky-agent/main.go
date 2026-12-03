@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/saromanov/unlucky-agent/internal/baseline"
+	"github.com/saromanov/unlucky-agent/internal/doctor"
 	"github.com/saromanov/unlucky-agent/internal/manifest"
 	"github.com/saromanov/unlucky-agent/internal/oracle"
 	"github.com/saromanov/unlucky-agent/internal/report"
@@ -63,6 +64,8 @@ func run(args []string) error {
 		return cmdRun(args[1:])
 	case "reproduce":
 		return cmdReproduce(args[1:])
+	case "doctor":
+		return cmdDoctor(args[1:])
 	case "baselines":
 		fmt.Println(strings.Join(baseline.Names(), "\n"))
 
@@ -91,6 +94,7 @@ func usage() {
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
   unlucky-agent reproduce out/report.json -dir scenarios -out out/
+  unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
   unlucky-agent version
 `)
 }
@@ -733,6 +737,70 @@ func printCause(outcome reproduce.Outcome) {
 	if !outcome.Reproduced && outcome.Cause != "" {
 		fmt.Printf("cause: %s\n", outcome.Cause)
 	}
+}
+
+func cmdDoctor(args []string) error {
+	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
+	sandboxMode := fs.String("sandbox", "local", "sandbox driver: local, docker, incus or cube")
+	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
+	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
+	dir := fs.String("dir", "scenarios", "scenario directory")
+	jsonOut := fs.Bool("json", false, "print the result as JSON")
+
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	result := doctor.Run(doctor.Options{
+		ToolVersion: version,
+		Sandbox:     *sandboxMode,
+		Image:       *image,
+		IncusImage:  *incusImage,
+		Dir:         *dir,
+	})
+
+	if *jsonOut {
+		data, err := json.MarshalIndent(result, "", "  ")
+		if err != nil {
+			return err
+		}
+
+		fmt.Println(string(data))
+	} else {
+		failed := 0
+
+		for _, check := range result.Checks {
+			if check.OK {
+				fmt.Printf("ok:   %s: %s\n", check.Name, check.Detail)
+
+				continue
+			}
+
+			failed++
+
+			fmt.Printf("fail: %s: %s", check.Name, check.Detail)
+
+			if check.Hint != "" {
+				fmt.Printf(" (hint: %s)", check.Hint)
+			}
+
+			fmt.Println()
+		}
+
+		fmt.Printf("doctor: %d check(s), %d failed\n", len(result.Checks), failed)
+
+		if result.OK {
+			fmt.Println("doctor: environment is ready")
+		} else {
+			fmt.Println("doctor: environment is not ready")
+		}
+	}
+
+	if !result.OK {
+		return errors.New("doctor: environment is not ready")
+	}
+
+	return nil
 }
 
 func writeOutcome(dir string, outcome reproduce.Outcome) error {
