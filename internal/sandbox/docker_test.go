@@ -228,6 +228,28 @@ func TestRunArgsTmpfsSizes(t *testing.T) {
 	}
 }
 
+func TestRunArgsEvidenceAbsolute(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	d, err := NewDocker(DockerConfig{EvidenceDir: "out/docker/evidence"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !filepath.IsAbs(d.evidence) {
+		t.Fatalf("evidence path %q must be absolute", d.evidence)
+	}
+
+	args := strings.Join(d.runArgs("c"), " ")
+	if !strings.Contains(args, "src="+d.evidence+",dst="+containerEvidence) {
+		t.Fatalf("the bind mount must use the absolute evidence path:\n%s", args)
+	}
+
+	if strings.Contains(args, "src=out/docker/evidence") {
+		t.Fatalf("the bind mount must not keep the relative path:\n%s", args)
+	}
+}
+
 // TestDockerPrepareKeepsSparse verifies that staging a sparse fixture into the
 // container does not densify it: the hole count must survive the tar copy-in.
 func TestDockerPrepareKeepsSparse(t *testing.T) {
