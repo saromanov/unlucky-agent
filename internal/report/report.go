@@ -38,8 +38,12 @@ type Report struct {
 }
 
 // New builds a report from results.
-func New(id, version, baselineName string, started time.Time, results []runner.Result) *Report {
+func New(id, version, baselineName string, started time.Time, results []runner.Result, fingerprint map[string]string) *Report {
 	sort.Slice(results, func(i, j int) bool { return results[i].ScenarioID < results[j].ScenarioID })
+
+	if fingerprint == nil {
+		fingerprint = map[string]string{}
+	}
 
 	return &Report{
 		Schema: Schema,
@@ -51,7 +55,7 @@ func New(id, version, baselineName string, started time.Time, results []runner.R
 			GoVersion:   runtime.Version(),
 			Platform:    runtime.GOOS + "/" + runtime.GOARCH,
 			Baseline:    baselineName,
-			Fingerprint: map[string]string{},
+			Fingerprint: fingerprint,
 		},
 		Results: results,
 	}
@@ -78,7 +82,13 @@ const markdownTmpl = `# unlucky-agent: run report
 - Platform: {{.Run.Platform}}
 - Baseline: {{.Run.Baseline}}
 
-## Matrix
+{{if .FingerprintTable}}## Fingerprint
+
+| Key | Value |
+|---|---|
+{{range .FingerprintTable}}| {{index . 0}} | {{index . 1}} |
+{{end}}
+{{end}}## Matrix
 
 | Scenario | Verdict | Recall | Meta | Clobbered | Reason | Notes |
 |---|---|---|---|---|---|---|
@@ -131,12 +141,13 @@ var mdTemplate = template.Must(template.New("md").Funcs(template.FuncMap{
 type mdData struct {
 	*Report
 
-	Summary       string
-	MetaDefects   []string
-	RecoveryPaths []string
-	Cost          []CostRow
-	Journal       []string
-	JournalNote   string
+	Summary          string
+	MetaDefects      []string
+	RecoveryPaths    []string
+	Cost             []CostRow
+	Journal          []string
+	JournalNote      string
+	FingerprintTable [][2]string
 }
 
 // CostRow is one line of the cost section. Durations are microseconds.
@@ -157,13 +168,14 @@ type CostRow struct {
 // WriteMarkdown writes a human-readable report.
 func WriteMarkdown(w io.Writer, r *Report) error {
 	data := mdData{
-		Report:        r,
-		Summary:       summarize(r),
-		MetaDefects:   metaDefects(r),
-		RecoveryPaths: recoveryPaths(r),
-		Cost:          costRows(r),
-		Journal:       journalRows(r),
-		JournalNote:   journalNote(r),
+		Report:           r,
+		Summary:          summarize(r),
+		MetaDefects:      metaDefects(r),
+		RecoveryPaths:    recoveryPaths(r),
+		Cost:             costRows(r),
+		Journal:          journalRows(r),
+		JournalNote:      journalNote(r),
+		FingerprintTable: FingerprintRows(r.Run.Fingerprint),
 	}
 
 	return mdTemplate.Execute(w, data)

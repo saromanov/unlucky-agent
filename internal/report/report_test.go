@@ -13,7 +13,7 @@ import (
 func renderMarkdown(t *testing.T, results []runner.Result) string {
 	t.Helper()
 
-	r := New("run", "test", "cp-r", time.Now(), results)
+	r := New("run", "test", "cp-r", time.Now(), results, nil)
 
 	var buf bytes.Buffer
 

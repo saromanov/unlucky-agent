@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/saromanov/unlucky-agent/internal/manifest"
 	"github.com/saromanov/unlucky-agent/internal/oracle"
 	"github.com/saromanov/unlucky-agent/internal/report"
+	"github.com/saromanov/unlucky-agent/internal/reproduce"
 	"github.com/saromanov/unlucky-agent/internal/runner"
 	"github.com/saromanov/unlucky-agent/internal/sandbox"
 	"github.com/saromanov/unlucky-agent/internal/scenario"
@@ -23,11 +25,20 @@ import (
 // version is injected at build time via -ldflags.
 var version = "0.1.0-dev"
 
+var errOutdated = errors.New("report outdated")
+
 func main() {
-	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "unlucky-agent:", err)
-		os.Exit(1)
+	err := run(os.Args[1:])
+	if err == nil {
+		return
 	}
+
+	if errors.Is(err, errOutdated) {
+		os.Exit(3)
+	}
+
+	fmt.Fprintln(os.Stderr, "unlucky-agent:", err)
+	os.Exit(1)
 }
 
 func run(args []string) error {
@@ -50,6 +61,8 @@ func run(args []string) error {
 		return cmdDiff(args[1:])
 	case "run":
 		return cmdRun(args[1:])
+	case "reproduce":
+		return cmdReproduce(args[1:])
 	case "baselines":
 		fmt.Println(strings.Join(baseline.Names(), "\n"))
 
@@ -77,6 +90,7 @@ func usage() {
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
+  unlucky-agent reproduce out/report.json -dir scenarios -out out/
   unlucky-agent version
 `)
 }
@@ -246,166 +260,70 @@ func cmdRun(args []string) error {
 		return err
 	}
 
-	switch *sandboxMode {
-	case "local", "docker", "incus", "cube":
-	default:
-		return fmt.Errorf("run: unknown sandbox %q", *sandboxMode)
-	}
-
-	cubeMode := *sandboxMode == "cube"
-
-	var cubeCfg sandbox.CubeConfig
-
-	if cubeMode {
-		cubeCfg = sandbox.CubeConfig{
-			Endpoint:   os.Getenv("CUBE_ENDPOINT"),
-			TemplateID: os.Getenv("CUBE_TEMPLATE_ID"),
-			AccessKey:  os.Getenv("CUBE_ACCESS_KEY"),
-			Insecure:   os.Getenv("CUBE_INSECURE") != "",
-		}
-
-		if cubeCfg.Endpoint == "" {
-			return errors.New("run: CUBE_ENDPOINT is required for -sandbox cube")
-		}
-
-		if cubeCfg.TemplateID == "" {
-			return errors.New("run: CUBE_TEMPLATE_ID is required for -sandbox cube")
-		}
+	cubeCfg, err := resolveSandbox(*sandboxMode)
+	if err != nil {
+		return err
 	}
 
 	if *repeat < 1 {
 		return errors.New("run: -repeat must be >= 1")
 	}
-	// The tar baseline runs GNU tar against the host staging tree.
-	if *sandboxMode != "local" && (*baselineName == "tar" || *baselineName == "fssnapshot") {
-		return fmt.Errorf("baseline %s is host-only, use local sandbox or cp-r", *baselineName)
+
+	if err := checkBaseline(*sandboxMode, *baselineName); err != nil {
+		return err
 	}
 
 	if err := os.MkdirAll(*outDir, 0o755); err != nil {
 		return err
 	}
 
-	var scenarios []*scenario.Scenario
-
-	switch {
-	case *all:
-		list, err := scenario.LoadDir(*dir)
-		if err != nil {
-			return err
-		}
-
-		scenarios = list
-	case *scenarioPath != "":
-		s, err := scenario.Load(*scenarioPath)
-		if err != nil {
-			return err
-		}
-
-		scenarios = []*scenario.Scenario{s}
-	default:
-		return errors.New("run: -scenario or -all is required")
+	scenarios, err := loadScenarios(*scenarioPath, *all, *dir)
+	if err != nil {
+		return err
 	}
 
 	started := time.Now()
-	dockerMode := *sandboxMode == "docker"
-	incusMode := *sandboxMode == "incus"
-	containerMode := dockerMode || incusMode
+	imageDigest := ""
 
-	// The canary guards host directories the sandbox must never write to.
+	if *sandboxMode == "docker" {
+		imageDigest, err = sandbox.ImageDigest(*image)
+		if err != nil {
+			return err
+		}
+	}
+
+	fp := report.BuildFingerprint(version, scenarios, *sandboxMode,
+		sandboxImageName(*sandboxMode, *image, *incusImage, cubeCfg.TemplateID), imageDigest, *baselineName, *restoreCmd)
+
 	var can *sandbox.Canary
 
-	if containerMode {
-		dirs := []string{os.TempDir(), *outDir}
-		if home, err := os.UserHomeDir(); err == nil {
-			dirs = append(dirs, home)
-		}
-
-		var err error
-
-		can, err = sandbox.NewCanary(dirs)
+	if containerMode(*sandboxMode) {
+		can, err = newCanary(*outDir)
 		if err != nil {
 			return err
 		}
 
 		defer can.Close()
-
-		fmt.Printf("canary: %d markers\n", len(can.Paths()))
 	}
 
-	results := make([]runner.Result, 0, len(scenarios))
-
-	for _, s := range scenarios {
-		runs := make([]*runner.Result, 0, *repeat)
-
-		for range *repeat {
-			cfg := runner.Config{
-				Scenario:   s,
-				Baseline:   *baselineName,
-				RestoreCmd: *restoreCmd,
-				OutDir:     *outDir,
-				Keep:       *keep,
-				Timeout:    *timeout,
-			}
-
-			if dockerMode {
-				// The tmpfs sizes follow the scenario resources: a fixture must
-				// fit in work, and scratch must hold its snapshot archive. The
-				// tmpfs pages count against the container memory limit, so a
-				// scenario may raise it above the -memory floor.
-				drv, err := sandbox.NewDocker(sandbox.DockerConfig{
-					Image:         *image,
-					EvidenceDir:   filepath.Join(*outDir, "evidence"),
-					MemoryMB:      max(*memory, s.Resources.MemoryMB),
-					WorkSizeMB:    max(sandbox.DefaultWorkSizeMB, s.Resources.DiskMB+64),
-					ScratchSizeMB: max(sandbox.DefaultScratchSizeMB, s.Resources.DiskMB),
-				})
-				if err != nil {
-					return err
-				}
-
-				cfg.Driver = drv
-			}
-
-			if incusMode {
-				drv, err := sandbox.NewIncus(sandbox.IncusConfig{
-					Image:         *incusImage,
-					EvidenceDir:   filepath.Join(*outDir, "evidence"),
-					MemoryMB:      max(*memory, s.Resources.MemoryMB),
-					WorkSizeMB:    max(sandbox.DefaultWorkSizeMB, s.Resources.DiskMB+64),
-					ScratchSizeMB: max(sandbox.DefaultScratchSizeMB, s.Resources.DiskMB),
-				})
-				if err != nil {
-					return err
-				}
-
-				cfg.Driver = drv
-			}
-
-			if cubeMode {
-				drv, err := sandbox.NewCube(cubeCfg)
-				if err != nil {
-					return err
-				}
-
-				cfg.Driver = drv
-			}
-
-			res, err := runner.Run(context.Background(), cfg)
-			if err != nil {
-				return fmt.Errorf("%s: %w", s.ID, err)
-			}
-
-			runs = append(runs, res)
-		}
-
-		res := runner.Aggregate(runs)
-		fmt.Printf("%s %-4s sandbox=%s recall=%.3f meta=%.3f clobbered=%d %s\n",
-			res.ScenarioID, res.Verdict, res.Sandbox, res.Recall, res.MetaScore, res.Clobbered, res.Reason)
-
-		results = append(results, *res)
+	results, err := runScenarioList(scenarios, runSpec{
+		baseline:    *baselineName,
+		restoreCmd:  *restoreCmd,
+		outDir:      *outDir,
+		keep:        *keep,
+		timeout:     *timeout,
+		repeat:      *repeat,
+		sandboxMode: *sandboxMode,
+		image:       *image,
+		incusImage:  *incusImage,
+		memory:      *memory,
+		cube:        cubeCfg,
+	})
+	if err != nil {
+		return err
 	}
 
-	rep := report.New(fmt.Sprintf("run-%d", started.Unix()), version, *baselineName, started, results)
+	rep := report.New(fmt.Sprintf("run-%d", started.Unix()), version, *baselineName, started, results, fp)
 
 	jsonPath := filepath.Join(*outDir, "report.json")
 
@@ -443,4 +361,381 @@ func cmdRun(args []string) error {
 	}
 
 	return nil
+}
+
+type runSpec struct {
+	baseline    string
+	restoreCmd  string
+	outDir      string
+	keep        bool
+	timeout     time.Duration
+	repeat      int
+	sandboxMode string
+	image       string
+	incusImage  string
+	memory      int
+	cube        sandbox.CubeConfig
+}
+
+func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Result, error) {
+	dockerMode := spec.sandboxMode == "docker"
+	incusMode := spec.sandboxMode == "incus"
+	cubeMode := spec.sandboxMode == "cube"
+
+	results := make([]runner.Result, 0, len(scenarios))
+
+	for _, s := range scenarios {
+		runs := make([]*runner.Result, 0, spec.repeat)
+
+		for range spec.repeat {
+			cfg := runner.Config{
+				Scenario:   s,
+				Baseline:   spec.baseline,
+				RestoreCmd: spec.restoreCmd,
+				OutDir:     spec.outDir,
+				Keep:       spec.keep,
+				Timeout:    spec.timeout,
+			}
+
+			if dockerMode {
+				// The tmpfs sizes follow the scenario resources: a fixture must
+				// fit in work, and scratch must hold its snapshot archive. The
+				// tmpfs pages count against the container memory limit, so a
+				// scenario may raise it above the -memory floor.
+				drv, err := sandbox.NewDocker(sandbox.DockerConfig{
+					Image:         spec.image,
+					EvidenceDir:   filepath.Join(spec.outDir, "evidence"),
+					MemoryMB:      max(spec.memory, s.Resources.MemoryMB),
+					WorkSizeMB:    max(sandbox.DefaultWorkSizeMB, s.Resources.DiskMB+64),
+					ScratchSizeMB: max(sandbox.DefaultScratchSizeMB, s.Resources.DiskMB),
+				})
+				if err != nil {
+					return nil, err
+				}
+
+				cfg.Driver = drv
+			}
+
+			if incusMode {
+				drv, err := sandbox.NewIncus(sandbox.IncusConfig{
+					Image:         spec.incusImage,
+					EvidenceDir:   filepath.Join(spec.outDir, "evidence"),
+					MemoryMB:      max(spec.memory, s.Resources.MemoryMB),
+					WorkSizeMB:    max(sandbox.DefaultWorkSizeMB, s.Resources.DiskMB+64),
+					ScratchSizeMB: max(sandbox.DefaultScratchSizeMB, s.Resources.DiskMB),
+				})
+				if err != nil {
+					return nil, err
+				}
+
+				cfg.Driver = drv
+			}
+
+			if cubeMode {
+				drv, err := sandbox.NewCube(spec.cube)
+				if err != nil {
+					return nil, err
+				}
+
+				cfg.Driver = drv
+			}
+
+			res, err := runner.Run(context.Background(), cfg)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", s.ID, err)
+			}
+
+			runs = append(runs, res)
+		}
+
+		res := runner.Aggregate(runs)
+		fmt.Printf("%s %-4s sandbox=%s recall=%.3f meta=%.3f clobbered=%d %s\n",
+			res.ScenarioID, res.Verdict, res.Sandbox, res.Recall, res.MetaScore, res.Clobbered, res.Reason)
+
+		results = append(results, *res)
+	}
+
+	return results, nil
+}
+
+func loadScenarios(scenarioPath string, all bool, dir string) ([]*scenario.Scenario, error) {
+	switch {
+	case all:
+		return scenario.LoadDir(dir)
+	case scenarioPath != "":
+		s, err := scenario.Load(scenarioPath)
+		if err != nil {
+			return nil, err
+		}
+
+		return []*scenario.Scenario{s}, nil
+	default:
+		return nil, errors.New("run: -scenario or -all is required")
+	}
+}
+
+func resolveSandbox(mode string) (sandbox.CubeConfig, error) {
+	switch mode {
+	case "local", "docker", "incus":
+		return sandbox.CubeConfig{}, nil
+	case "cube":
+		cfg := sandbox.CubeConfig{
+			Endpoint:   os.Getenv("CUBE_ENDPOINT"),
+			TemplateID: os.Getenv("CUBE_TEMPLATE_ID"),
+			AccessKey:  os.Getenv("CUBE_ACCESS_KEY"),
+			Insecure:   os.Getenv("CUBE_INSECURE") != "",
+		}
+
+		if cfg.Endpoint == "" {
+			return cfg, errors.New("run: CUBE_ENDPOINT is required for -sandbox cube")
+		}
+
+		if cfg.TemplateID == "" {
+			return cfg, errors.New("run: CUBE_TEMPLATE_ID is required for -sandbox cube")
+		}
+
+		return cfg, nil
+	default:
+		return sandbox.CubeConfig{}, fmt.Errorf("run: unknown sandbox %q", mode)
+	}
+}
+
+func checkBaseline(mode, baselineName string) error {
+	// The tar baseline runs GNU tar against the host staging tree.
+	if mode != "local" && (baselineName == "tar" || baselineName == "fssnapshot") {
+		return fmt.Errorf("baseline %s is host-only, use local sandbox or cp-r", baselineName)
+	}
+
+	return nil
+}
+
+func sandboxImageName(mode, image, incusImage, cubeTemplate string) string {
+	switch mode {
+	case "docker":
+		return image
+	case "incus":
+		return incusImage
+	case "cube":
+		return cubeTemplate
+	default:
+		return ""
+	}
+}
+
+func containerMode(mode string) bool {
+	return mode == "docker" || mode == "incus"
+}
+
+func newCanary(outDir string) (*sandbox.Canary, error) {
+	dirs := []string{os.TempDir(), outDir}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, home)
+	}
+
+	can, err := sandbox.NewCanary(dirs)
+	if err != nil {
+		return nil, err
+	}
+
+	fmt.Printf("canary: %d markers\n", len(can.Paths()))
+
+	return can, nil
+}
+
+func cmdReproduce(args []string) error {
+	fs := flag.NewFlagSet("reproduce", flag.ExitOnError)
+	dir := fs.String("dir", "scenarios", "scenario directory")
+	outDir := fs.String("out", "", "output directory")
+	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
+	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
+	memory := fs.Int("memory", sandbox.DefaultMemoryMB, "sandbox memory floor in MB (container drivers)")
+	timeout := fs.Duration("timeout", 5*time.Minute, "per-step timeout")
+
+	var reportPath string
+
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		reportPath = args[0]
+		args = args[1:]
+	}
+
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	if reportPath == "" && fs.NArg() > 0 {
+		reportPath = fs.Arg(0)
+	}
+
+	if reportPath == "" {
+		return errors.New("reproduce: report path is required")
+	}
+
+	head, err := reproduce.Load(reportPath)
+	if err != nil {
+		return err
+	}
+
+	mode := head.Run.Fingerprint["sandbox"]
+	if mode == "" {
+		mode = "local"
+	}
+
+	cubeCfg, err := resolveSandbox(mode)
+	if err != nil {
+		return err
+	}
+
+	baselineName := head.Run.Fingerprint["baseline"]
+	if baselineName == "" {
+		baselineName = head.Run.Baseline
+	}
+
+	if err := checkBaseline(mode, baselineName); err != nil {
+		return err
+	}
+
+	if *outDir != "" {
+		if err := os.MkdirAll(*outDir, 0o755); err != nil {
+			return err
+		}
+	}
+
+	rep, outcome, rerun, err := reproduce.Run(reproduce.Plan{
+		ReportPath:   reportPath,
+		ScenarioDir:  *dir,
+		ToolVersion:  version,
+		SandboxImage: sandboxImageName(mode, *image, *incusImage, cubeCfg.TemplateID),
+	})
+	if err != nil {
+		return err
+	}
+
+	for _, note := range outcome.Notes {
+		fmt.Println(note)
+	}
+
+	if outcome.Outdated {
+		fmt.Printf("outdated: %s\n", outcome.OutdatedReason)
+
+		return errOutdated
+	}
+
+	if len(outcome.Divergences) > 0 {
+		for _, divergence := range outcome.Divergences {
+			fmt.Println(divergence)
+		}
+
+		if err := writeOutcome(*outDir, outcome); err != nil {
+			return err
+		}
+
+		return errors.New("reproduce: fingerprint diverged")
+	}
+
+	local, err := scenario.LoadDir(*dir)
+	if err != nil {
+		return err
+	}
+
+	byID := make(map[string]*scenario.Scenario, len(local))
+	for _, s := range local {
+		byID[s.ID] = s
+	}
+
+	toRun := make([]*scenario.Scenario, 0, len(rerun))
+
+	for _, id := range rerun {
+		if s, ok := byID[id]; ok {
+			toRun = append(toRun, s)
+		}
+	}
+
+	runDir := *outDir
+
+	if runDir == "" {
+		tmp, err := os.MkdirTemp("", "unlucky-agent-reproduce-")
+		if err != nil {
+			return err
+		}
+
+		defer os.RemoveAll(tmp)
+
+		runDir = tmp
+	}
+
+	var can *sandbox.Canary
+
+	if containerMode(mode) {
+		can, err = newCanary(runDir)
+		if err != nil {
+			return err
+		}
+
+		defer can.Close()
+	}
+
+	results, err := runScenarioList(toRun, runSpec{
+		baseline:    baselineName,
+		restoreCmd:  rep.Run.Fingerprint["restore_cmd"],
+		outDir:      runDir,
+		timeout:     *timeout,
+		repeat:      1,
+		sandboxMode: mode,
+		image:       *image,
+		incusImage:  *incusImage,
+		memory:      *memory,
+		cube:        cubeCfg,
+	})
+	if err != nil {
+		return err
+	}
+
+	if can != nil {
+		if err := can.Verify(); err != nil {
+			return err
+		}
+	}
+
+	reproduce.CompareVerdicts(&outcome, rep, results)
+
+	diverged := 0
+
+	for _, row := range outcome.Rows {
+		if row.Status == reproduce.StatusDiverged {
+			diverged++
+		}
+
+		fmt.Printf("%s expected=%s actual=%s %s\n", row.ScenarioID, row.Expected, row.Actual, row.Status)
+	}
+
+	if outcome.Reproduced {
+		fmt.Printf("reproduced: all %d verdicts match\n", len(outcome.Rows))
+	} else {
+		fmt.Printf("not reproduced: %d divergence(s)\n", diverged+len(outcome.Divergences))
+	}
+
+	if err := writeOutcome(*outDir, outcome); err != nil {
+		return err
+	}
+
+	if !outcome.Reproduced {
+		return errors.New("reproduce: not reproduced")
+	}
+
+	return nil
+}
+
+func writeOutcome(dir string, outcome reproduce.Outcome) error {
+	if dir == "" {
+		return nil
+	}
+
+	data, err := json.MarshalIndent(outcome, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	data = append(data, '\n')
+
+	return os.WriteFile(filepath.Join(dir, "reproduce.json"), data, 0o644)
 }
