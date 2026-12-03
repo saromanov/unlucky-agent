@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Run fingerprint: every report records `run.fingerprint` in JSON and a "Fingerprint" table in
+  Markdown — tool version, Go version, platform, sandbox driver and image digest, baseline,
+  restore command, scenario `spec_version` and a per-scenario `fixture_hash`/`seed`. An edited
+  scenario definition changes its hash, so an old report never mixes with a new matrix.
+- `unlucky-agent reproduce <report.json>`: reads the fingerprint, marks a report with an older
+  `spec_version` as `outdated` (exit code 3), refuses a static fingerprint divergence before any
+  scenario runs (exit code 1), then reruns the recorded matrix and compares verdicts. Writes
+  `reproduce.json` to `-out` and exits 0 only when every verdict matches.
+
 ## [0.2.0] - Unreleased
 
 ### Added

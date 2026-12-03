@@ -57,6 +57,36 @@ Run against your own rollback command:
   -restore 'tar -xpf /tmp/snapshot.tar' -out out/custom
 ```
 
+## Reproducibility
+
+Every report carries a fingerprint of the environment and of the fixture inputs: `run.fingerprint`
+in JSON and a "Fingerprint" table in Markdown. A report is comparable only when the fingerprints
+match.
+
+- `tool_version` — the `unlucky-agent` build that produced the report.
+- `go_version`, `platform` — the Go runtime and the host OS/arch; a different machine is expected.
+- `sandbox`, `sandbox_image`, `image_digest` — the driver and, for container sandboxes, the image
+  and its local id.
+- `baseline`, `restore_cmd` — how the rollback was performed; `restore_cmd` is present only for a
+  custom restore command.
+- `spec_version` — the scenario specification version shared by the matrix, or `mixed`.
+- `fixture_hash:<scenario>`, `seed:<scenario>` — a SHA-256 over the scenario definition and its
+  fixture seed.
+
+Rerun a recorded matrix and compare the verdicts:
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S02.yaml -baseline cp-r -out out/s02
+./bin/unlucky-agent reproduce out/s02/report.json -dir scenarios -out out/s02
+```
+
+`reproduce` reads the baseline, the sandbox driver and the restore command from the fingerprint,
+checks the static fingerprint and the scenario membership first, then reruns the matrix in report
+order and prints one line per scenario. A report with an older `spec_version` is marked `outdated`
+and exits with code 3; a static fingerprint divergence exits with code 1 before any scenario runs.
+The verdict table goes to stdout, and `reproduce.json` is written to `-out` when it is given.
+The exit code is 0 only when every verdict matches.
+
 ## Sandbox
 
 By default commands run through the `local` driver: a plain subprocess on the host. The `docker`
