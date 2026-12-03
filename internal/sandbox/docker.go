@@ -108,10 +108,15 @@ func NewDocker(cfg DockerConfig) (*Docker, error) {
 		return nil, err
 	}
 
+	evidence, err := filepath.Abs(cfg.EvidenceDir)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Docker{
 		image:     cfg.Image,
 		dockerBin: cfg.DockerBin,
-		evidence:  cfg.EvidenceDir,
+		evidence:  evidence,
 		memoryMB:  cfg.MemoryMB,
 		workSize:  cfg.WorkSizeMB,
 		scratchSz: cfg.ScratchSizeMB,
