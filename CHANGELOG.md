@@ -45,6 +45,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   name and the stderr tail instead of hanging. The built-in `unlucky-agent adapter dirsnapshot`
   reference adapter checkpoints `work` and `home` into a directory and restores them, including
   the `preserve` list, so it passes S02, S04, S05, S21 and the repeated restore in S15.
+- CI sharding: `run -all -shard i/n` runs every n-th scenario and suffixes the report id with
+  `-shard<i>`; `-skip S06,S19,S20` excludes ids. `unlucky-agent report merge a.json b.json -o
+  merged.json` merges shard reports after checking schema, baseline, `spec_version` and the static
+  fingerprint and rejects duplicate scenario ids, then writes JSON and Markdown;
+  `report render <report.json>` re-renders Markdown from an existing report without a rerun. A
+  merged report reproduces as a whole.
+- Unfit scenarios are recorded as `SKIPPED_UNSUPPORTED` with a readable reason instead of failing
+  with `ENOSPC`: container drivers compare the scenario memory and tmpfs sizes with `-memory`, the
+  local driver checks free space under the temp directory against three times `disk_mb`.
 
 ## [0.2.0] - Unreleased
 
