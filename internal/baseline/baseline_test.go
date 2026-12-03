@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -248,6 +249,10 @@ func TestTarRestoreKeepsSparseAndHardlinks(t *testing.T) {
 }
 
 func TestCpRRestoreRecordsDefects(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("sparse-file block accounting is linux-specific")
+	}
+
 	work := specialTree(t)
 	before := statOf(t, filepath.Join(work, "sparse.bin"))
 

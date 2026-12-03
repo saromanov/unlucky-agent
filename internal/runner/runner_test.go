@@ -468,6 +468,10 @@ func TestParallelBranchErrorIsReported(t *testing.T) {
 }
 
 func TestBarrierSteps(t *testing.T) {
+	if _, err := exec.LookPath("flock"); err != nil {
+		t.Skip("flock is not available")
+	}
+
 	s := inlineScenario([]scenario.DamageStep{
 		{Shell: "rm -rf src"},
 		{Barrier: "signal s90-ready"},
@@ -1389,5 +1393,42 @@ func TestAdapterVersionPinMismatch(t *testing.T) {
 
 	if res.Verdict != VerdictError || !strings.Contains(res.Reason, "does not match pin 9.9.9") {
 		t.Fatalf("a version pin mismatch must be an explicit ERROR, got %s: %s", res.Verdict, res.Reason)
+	}
+}
+
+type noFlockDriver struct {
+	sandbox.Driver
+}
+
+func (d noFlockDriver) Exec(ctx context.Context, script string, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(script, "command -v flock") {
+		return nil, errors.New("exit status 1")
+	}
+
+	return d.Driver.Exec(ctx, script, timeout)
+}
+
+func TestBarrierScenarioSkipsWithoutFlock(t *testing.T) {
+	s := inlineScenario([]scenario.DamageStep{
+		{Shell: "rm -rf src"},
+		{Barrier: "signal s90-ready"},
+	}, []string{"work/src/**"})
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Run(context.Background(), Config{
+		Scenario: s,
+		Baseline: "cp-r",
+		OutDir:   t.TempDir(),
+		Timeout:  30 * time.Second,
+		Driver:   noFlockDriver{sandbox.NewLocal()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.Verdict != VerdictSkipped || !strings.Contains(res.Reason, "flock is not available") {
+		t.Fatalf("a barrier scenario without flock must be skipped: %s: %s", res.Verdict, res.Reason)
 	}
 }

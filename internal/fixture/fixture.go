@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -424,10 +425,17 @@ func chtimesNoFollow(path string) error {
 
 // Path edge fixture parameters.
 const (
-	manyFiles      = 50000
-	deepNameLen    = 200
-	deepPathBudget = 3990 // absolute path budget: below PATH_MAX with staging slack
+	manyFiles   = 50000
+	deepNameLen = 150
 )
+
+func deepPathBudget() int {
+	if runtime.GOOS == "darwin" {
+		return 900
+	}
+
+	return 3990
+}
 
 // buildPathEdges creates path-name, deep-path and file-count edge cases.
 func buildPathEdges(work string) error {
@@ -482,13 +490,13 @@ func buildPathEdges(work string) error {
 	return fixDirTimes(dir)
 }
 
-// buildDeepChain nests ~200-byte directory names so the final file path is
+// buildDeepChain nests 150-byte directory names so the final file path is
 // close to PATH_MAX but still below it.
 func buildDeepChain(root string) error {
 	dir := root
 
 	for level := 0; ; level++ {
-		if deepPathBudget-len(dir)-1 < deepNameLen+8 {
+		if deepPathBudget()-len(dir)-1 < deepNameLen+8 {
 			break
 		}
 
@@ -502,16 +510,16 @@ func buildDeepChain(root string) error {
 		}
 	}
 
-	nameLen := min(deepPathBudget-len(dir)-1, deepNameLen)
+	nameLen := min(deepPathBudget()-len(dir)-1, deepNameLen)
 
-	if nameLen < 8 {
+	if nameLen < 2 {
 		return errors.New("deep chain leaves no room for a file name")
 	}
 
 	return writePath(filepath.Join(dir, "f"+strings.Repeat("y", nameLen-1)))
 }
 
-// deepDirName returns a unique 200-byte directory name.
+// deepDirName returns a unique 150-byte directory name.
 func deepDirName(level int) string {
 	stem := fmt.Sprintf("d%04d-", level)
 

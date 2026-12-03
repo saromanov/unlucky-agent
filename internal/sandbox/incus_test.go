@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -413,6 +414,10 @@ func TestNewIncusEvidencePathAbsolute(t *testing.T) {
 }
 
 func TestIncusPrepareCommands(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("incus sandbox is linux-only")
+	}
+
 	f := newFakeIncus(t, incusGuardOutput(incusMounts()))
 	d := f.driver(t, IncusConfig{
 		MemoryMB:      1024,
@@ -476,6 +481,10 @@ func TestIncusPrepareRequiresPaths(t *testing.T) {
 }
 
 func TestIncusInheritedNICMask(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("incus sandbox is linux-only")
+	}
+
 	t.Setenv("FAKE_INCUS_REMOVE_FAIL", "1")
 	f := newFakeIncus(t, incusGuardOutput(incusMounts()))
 	d := f.driver(t, IncusConfig{})

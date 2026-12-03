@@ -195,13 +195,58 @@ func TestRunEnvironmentInfo(t *testing.T) {
 		t.Fatalf("the go version and platform are not divergences: %v", outcome.Divergences)
 	}
 
-	if len(outcome.Notes) != 2 {
-		t.Fatalf("the go version and platform must be reported as info: %v", outcome.Notes)
+	wantNotes := 2
+
+	for _, key := range envKeys {
+		if fp[key] == "" {
+			wantNotes++
+		}
+	}
+
+	if len(outcome.Notes) != wantNotes {
+		t.Fatalf("notes=%v, want %d", outcome.Notes, wantNotes)
+	}
+
+	for _, prefix := range []string{"info: go_version", "info: platform"} {
+		found := false
+
+		for _, note := range outcome.Notes {
+			if strings.HasPrefix(note, prefix) {
+				found = true
+			}
+		}
+
+		if !found {
+			t.Fatalf("notes=%v, want %q", outcome.Notes, prefix)
+		}
 	}
 
 	for _, note := range outcome.Notes {
 		if !strings.HasPrefix(note, "info:") {
 			t.Fatalf("an information line must start with info: %q", note)
+		}
+	}
+}
+
+func TestRunEnvSetSuppressesUnknownNote(t *testing.T) {
+	dir := t.TempDir()
+	writeScenario(t, dir, "S01", "rm -rf src", 1)
+
+	local := loadScenarios(t, dir)
+	fp := report.BuildFingerprint("test", local, "local", "", "", "cp-r", "")
+	fp["env_sed"] = "sed sentinel"
+
+	repPath := filepath.Join(t.TempDir(), "report.json")
+	writeReport(t, repPath, fp, []runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}})
+
+	_, outcome, _, err := Run(Plan{ReportPath: repPath, ScenarioDir: dir, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, note := range outcome.Notes {
+		if strings.Contains(note, "env_sed unknown") {
+			t.Fatalf("a report with env_sed set must not be noted as unknown: %v", outcome.Notes)
 		}
 	}
 }

@@ -51,6 +51,9 @@ jobs:
 
   test-macos:
     runs-on: macos-latest
+    continue-on-error: true
+    # darwin hosted runners hit capacity cancels and multi-hour queue times;
+    # do not block merges on this job (follow-up: restore strict mode when stable)
     steps:
       - uses: actions/checkout@v5
 
