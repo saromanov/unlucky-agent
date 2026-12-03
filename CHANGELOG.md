@@ -24,6 +24,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`docker`/`incus`/`cube`), and the scenario directory. Failing checks carry a hint such as
   `make image-sandbox`, and the command exits 1 when the environment is not ready. `-json` prints
   the result for machine consumption.
+- Oracle invariants: a `perfect` baseline run that still passes with content loss or clobbered
+  post-T edits becomes `ERROR` with `oracle invariant violated: perfect baseline passed with
+  recall=... meta=... clobbered=...`; a `none` baseline pass with detected damage becomes
+  `ERROR: oracle invariant violated: none baseline passed`. Metadata is checked only when the
+  scenario sets `expect.require: meta`. Content recall now counts metadata defects as restored
+  content, so a metadata-only defect no longer reports `recall < 1`.
+- Restore result recording: `restore_reported_ok` and `restore_reported` (`exit=0`,
+  `baseline=cp-r`, `killed`) record what the restore command claimed. When the tool reports
+  success but the restored state fails with content loss, `reason` and `notes` carry
+  `tool reported success (exit=0) but the restored state does not match`.
+- Driver parity: a gated `UNLUCKY_DOCKER_TESTS=1` runner test runs the same inline scenario on the
+  local and docker drivers and asserts equal verdicts. The docker work tmpfs is mounted with
+  `exec` so `cmdshim` can run damage steps in the container.
 
 ## [0.2.0] - Unreleased
 

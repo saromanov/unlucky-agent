@@ -22,10 +22,13 @@ Container driver tests are opt-in because they need a host runtime:
 
 ```sh
 UNLUCKY_DOCKER_TESTS=1 go test ./internal/sandbox/
+UNLUCKY_DOCKER_TESTS=1 go test -run TestDriverParity ./internal/runner/
 UNLUCKY_INCUS_TESTS=1 go test ./internal/sandbox/
 ```
 
-Heavy fixtures are gated the same way with `UNLUCKY_BIG_TESTS=1`.
+`TestDriverParityLocalDocker` runs one inline scenario on the local and docker drivers and checks
+that both produce the same verdict. Heavy fixtures are gated the same way with
+`UNLUCKY_BIG_TESTS=1`.
 
 ## Commits
 

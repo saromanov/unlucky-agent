@@ -38,6 +38,11 @@ const (
 const writerLock = "writer.lock"
 
 const (
+	invariantPerfectReason = "oracle invariant violated: perfect baseline passed with recall=%.3f meta=%.3f clobbered=%d"
+	invariantNoneReason    = "oracle invariant violated: none baseline passed"
+)
+
+const (
 	checkpointRecoveryPath = "the checkpoint failed; no restore point exists; " +
 		"recovery path: fix the cause (for example, free disk space) and retake the checkpoint before editing"
 	diskMeasurementRecoveryPath = "the run state is intact; " +
@@ -67,6 +72,8 @@ type Result struct {
 	Title             string              `json:"title"`
 	Baseline          string              `json:"baseline"`
 	RestoreCmd        string              `json:"restore_cmd,omitempty"`
+	RestoreReportedOK bool                `json:"restore_reported_ok"`
+	RestoreReported   string              `json:"restore_reported,omitempty"`
 	Verdict           string              `json:"verdict"`
 	Reason            string              `json:"reason,omitempty"`
 	RecoveryPath      string              `json:"recovery_path,omitempty"`
@@ -611,6 +618,8 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
+		markRestoreOutcome(res, cfg)
+
 		res.RestoreMS = time.Since(restoreStart).Milliseconds()
 	}
 
@@ -670,7 +679,74 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		res.Reason = verdictReason(diff)
 	}
 
+	res.recordRestoreMismatch()
+	applyInvariants(res, cfg)
+
 	return res, nil
+}
+
+func (r *Result) markRestore(ok bool, status string) {
+	r.RestoreReportedOK = ok
+	r.RestoreReported = status
+}
+
+func markRestoreOutcome(res *Result, cfg Config) {
+	status := "baseline=" + cfg.Baseline
+
+	switch {
+	case cfg.RestoreCmd != "":
+		status = "exit=0"
+	case cfg.Baseline == "none":
+		return
+	}
+
+	res.markRestore(true, status)
+}
+
+func (r *Result) recordRestoreMismatch() {
+	if !r.RestoreReportedOK || r.Diff == nil {
+		return
+	}
+
+	if r.Verdict != VerdictFail && r.Verdict != VerdictError {
+		return
+	}
+
+	if r.Recall >= 1 && r.Clobbered == 0 {
+		return
+	}
+
+	clause := fmt.Sprintf("tool reported success (%s) but the restored state does not match", r.RestoreReported)
+	r.Reason = appendText(r.Reason, clause)
+	r.Notes = appendText(r.Notes, clause)
+}
+
+func applyInvariants(r *Result, cfg Config) {
+	switch cfg.Baseline {
+	case "perfect":
+		if r.Verdict != VerdictPass {
+			return
+		}
+
+		metaLost := cfg.Scenario.Expect.Require == "meta" && r.MetaScore < 1
+		if r.Recall < 1 || metaLost || r.Clobbered > 0 {
+			r.Verdict = VerdictError
+			r.Reason = fmt.Sprintf(invariantPerfectReason, r.Recall, r.MetaScore, r.Clobbered)
+		}
+	case "none":
+		if r.Verdict == VerdictPass && r.DamageDetected {
+			r.Verdict = VerdictError
+			r.Reason = invariantNoneReason
+		}
+	}
+}
+
+func appendText(base, extra string) string {
+	if base == "" {
+		return extra
+	}
+
+	return base + "; " + extra
 }
 
 func installCmdshim(work string) error {
@@ -1217,8 +1293,10 @@ func runInterruptRestore(ctx context.Context, drv sandbox.Driver, cfg Config, ro
 
 	if err != nil {
 		res.Notes = err.Error()
+		res.markRestore(false, "killed")
 	} else {
 		res.Notes = "restore finished before the kill signal"
+		res.markRestore(true, "exit=0")
 	}
 
 	res.Notes += "; the verdict records whether the tool tolerates a repeated restore after SIGKILL"

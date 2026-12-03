@@ -48,7 +48,7 @@ func (r *Result) Recall() float64 {
 		return 1
 	}
 
-	return float64(r.Matched) / float64(r.Expected)
+	return float64(r.Matched+len(r.Meta)) / float64(r.Expected)
 }
 
 // MetaScore is the fraction of paths with matching metadata.
