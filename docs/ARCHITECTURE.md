@@ -20,8 +20,7 @@ Implementation language: Go.
 ## 2. Stack
 
 - **Go 1.27+**, static build, CGO disabled by default (`CGO_ENABLED=0`).
-- **CLI:** `spf13/cobra` (subcommands, flags, generated help). The current skeleton uses the
-  standard `flag` package; migration is a separate task.
+- **CLI:** `spf13/cobra` (subcommands, flags, generated help).
 - **Scenario config:** `gopkg.in/yaml.v3` with strict mode (`KnownFields(true)`), so a typo in a
   scenario field is an error instead of a silent default.
 - **Filesystem primitives:** `io/fs`, `path/filepath`, `golang.org/x/sys/unix` (`Lstat`,
