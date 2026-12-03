@@ -48,3 +48,115 @@ jobs:
 
       - name: smoke
         run: ./bin/unlucky-agent scenarios list
+
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: true
+
+      - name: gofumpt
+        run: |
+          files=$(go run mvdan.cc/gofumpt@latest -l .)
+          if [ -n "$files" ]; then
+            echo "$files"
+            exit 1
+          fi
+
+      - name: vet
+        run: go vet ./...
+
+      - name: test
+        run: go test -race ./...
+
+      - name: build
+        run: make build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: true
+
+      - name: build
+        run: make build
+
+      - name: doctor
+        run: ./bin/unlucky-agent doctor
+
+      - name: matrix cp-r
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r \
+            -repeat 5 -skip S06,S19,S20 -out out/cp-r
+
+      - name: check cp-r
+        run: ./bin/unlucky-agent report check out/cp-r/report.json
+
+      - name: reproduce cp-r
+        run: ./bin/unlucky-agent reproduce out/cp-r/report.json -dir scenarios -out out/cp-r
+
+      - name: matrix none
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline none \
+            -repeat 5 -skip S06,S19,S20 -out out/none
+
+      - name: check none
+        run: ./bin/unlucky-agent report check out/none/report.json -fail-on FLAKY,ERROR,PASS
+
+      - name: upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: out/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e-docker:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: true
+
+      - name: build
+        run: make build
+
+      - name: sandbox image
+        run: make image-sandbox
+
+      - name: doctor
+        run: ./bin/unlucky-agent doctor -sandbox docker
+
+      - name: matrix cp-r docker
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker \
+            -skip S06,S19,S20,S17,S13,S14,S15,S18,S09 -out out/docker
+
+      - name: check docker
+        run: ./bin/unlucky-agent report check out/docker/report.json
+
+      - name: upload docker reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-docker-reports
+          path: out/
+          retention-days: 7
+          if-no-files-found: ignore

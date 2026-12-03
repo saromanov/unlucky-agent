@@ -134,6 +134,11 @@ Scenarios that cannot fit the sandbox are recorded as `SKIPPED_UNSUPPORTED` inst
 `-memory`, the local driver checks free space under the temp directory (three times `disk_mb`).
 Raise `-memory` or run on a larger host. `-skip S06,S19,S20` excludes scenario ids from a run.
 
+The GitHub Actions pipeline runs the unit suite on Linux and macOS, then an e2e matrix on Linux:
+`none` and `cp-r` with `-repeat 5` (`-skip S06,S19,S20`), `report check` to fail on `FLAKY`/`ERROR`
+and on any `PASS` in the `none` matrix, and a `reproduce` of the `cp-r` report. Reports, manifests
+and journals are uploaded as artifacts. A docker matrix runs on pushes to `main`.
+
 ## Testing your own tool (adapters)
 
 An adapter is a separate executable that speaks line-delimited JSON over stdio. The bench writes

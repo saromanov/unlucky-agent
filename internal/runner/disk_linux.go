@@ -1,0 +1,15 @@
+//go:build linux
+
+package runner
+
+import "golang.org/x/sys/unix"
+
+func AvailableDiskBytes(path string) (int64, error) {
+	var stat unix.Statfs_t
+
+	if err := unix.Statfs(path, &stat); err != nil {
+		return 0, err
+	}
+
+	return int64(stat.Bavail) * stat.Bsize, nil
+}
