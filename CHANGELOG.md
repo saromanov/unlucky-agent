@@ -9,12 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Run fingerprint: every report records `run.fingerprint` in JSON and a "Fingerprint" table in
   Markdown — tool version, Go version, platform, sandbox driver and image digest, baseline,
-  restore command, scenario `spec_version` and a per-scenario `fixture_hash`/`seed`. An edited
-  scenario definition changes its hash, so an old report never mixes with a new matrix.
+  restore command, scenario `spec_version`, a per-scenario `fixture_hash`/`seed`, and the
+  `env_kernel`/`env_page_size`/`env_fs`/`env_tar`/`env_sed` probes. An edited scenario definition
+  changes its hash, so an old report never mixes with a new matrix.
 - `unlucky-agent reproduce <report.json>`: reads the fingerprint, marks a report with an older
   `spec_version` as `outdated` (exit code 3), refuses a static fingerprint divergence before any
   scenario runs (exit code 1), then reruns the recorded matrix and compares verdicts. Writes
-  `reproduce.json` to `-out` and exits 0 only when every verdict matches.
+  `reproduce.json` to `-out` and exits 0 only when every verdict matches. A not-reproduced outcome
+  is classified by cause: `environment` for an `env_*` divergence, `matrix` for a version, scenario
+  or verdict divergence, with `matrix` winning when both are present. A report predating the
+  `env_*` keys is noted as `info: env_<name> unknown in report` instead of diverging.
 
 ## [0.2.0] - Unreleased
 

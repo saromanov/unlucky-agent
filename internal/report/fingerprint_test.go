@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +70,21 @@ func TestBuildFingerprintRestoreCmdOmitted(t *testing.T) {
 	fp := BuildFingerprint("1.0.0", nil, "local", "", "", "cp-r", "")
 	if _, ok := fp["restore_cmd"]; ok {
 		t.Fatalf("an empty restore command must be omitted: %v", fp)
+	}
+}
+
+func TestBuildFingerprintEnvironment(t *testing.T) {
+	fp := BuildFingerprint("1.0.0", nil, "local", "", "", "cp-r", "")
+
+	for _, key := range []string{"env_kernel", "env_page_size", "env_fs", "env_tar", "env_sed"} {
+		if _, ok := fp[key]; !ok {
+			t.Fatalf("the fingerprint must carry %s: %v", key, fp)
+		}
+	}
+
+	pageSize, err := strconv.Atoi(fp["env_page_size"])
+	if err != nil || pageSize <= 0 {
+		t.Fatalf("env_page_size=%q must be a positive integer", fp["env_page_size"])
 	}
 }
 

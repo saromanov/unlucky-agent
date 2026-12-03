@@ -72,6 +72,8 @@ match.
 - `spec_version` — the scenario specification version shared by the matrix, or `mixed`.
 - `fixture_hash:<scenario>`, `seed:<scenario>` — a SHA-256 over the scenario definition and its
   fixture seed.
+- `env_kernel`, `env_page_size`, `env_fs`, `env_tar`, `env_sed` — the kernel release, page size,
+  temp-directory filesystem type and the first lines of `tar --version` and `sed --version`.
 
 Rerun a recorded matrix and compare the verdicts:
 
@@ -85,7 +87,11 @@ checks the static fingerprint and the scenario membership first, then reruns the
 order and prints one line per scenario. A report with an older `spec_version` is marked `outdated`
 and exits with code 3; a static fingerprint divergence exits with code 1 before any scenario runs.
 The verdict table goes to stdout, and `reproduce.json` is written to `-out` when it is given.
-The exit code is 0 only when every verdict matches.
+The exit code is 0 only when every verdict matches. A not-reproduced outcome names its cause:
+`cause: environment` for an `env_*` divergence and `cause: matrix` for a version, scenario or
+verdict divergence; a matrix divergence wins when both classes are present. A report without an
+`env_*` key is not a divergence: it is noted as `info: env_tar unknown in report` and compared on
+the keys it has.
 
 ## Sandbox
 
