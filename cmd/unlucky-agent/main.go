@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	"github.com/saromanov/unlucky-agent/internal/adapter"
-	"github.com/saromanov/unlucky-agent/internal/baseline"
 	"github.com/saromanov/unlucky-agent/internal/doctor"
 	"github.com/saromanov/unlucky-agent/internal/manifest"
 	"github.com/saromanov/unlucky-agent/internal/oracle"
@@ -31,153 +29,66 @@ var version = "0.1.0-dev"
 var errOutdated = errors.New("report outdated")
 
 func main() {
-	err := run(os.Args[1:])
-	if err == nil {
-		return
-	}
+	root := newRootCmd()
+	root.SetArgs(normalizeArgs(root, os.Args[1:]))
 
-	if errors.Is(err, errOutdated) {
-		os.Exit(3)
-	}
+	if err := root.Execute(); err != nil {
+		if errors.Is(err, errOutdated) {
+			os.Exit(3)
+		}
 
-	fmt.Fprintln(os.Stderr, "unlucky-agent:", err)
-	os.Exit(1)
-}
-
-func run(args []string) error {
-	if len(args) == 0 {
-		usage()
-
-		return errors.New("no command given")
-	}
-
-	switch args[0] {
-	case "version":
-		fmt.Println(version)
-
-		return nil
-	case "scenarios":
-		return cmdScenarios(args[1:])
-	case "manifest":
-		return cmdManifest(args[1:])
-	case "diff":
-		return cmdDiff(args[1:])
-	case "run":
-		return cmdRun(args[1:])
-	case "reproduce":
-		return cmdReproduce(args[1:])
-	case "doctor":
-		return cmdDoctor(args[1:])
-	case "adapter":
-		return cmdAdapter(args[1:])
-	case "report":
-		return cmdReport(args[1:])
-	case "baselines":
-		fmt.Println(strings.Join(baseline.Names(), "\n"))
-
-		return nil
-	case "help", "-h", "--help":
-		usage()
-
-		return nil
-	default:
-		usage()
-
-		return fmt.Errorf("unknown command %q", args[0])
+		fmt.Fprintln(os.Stderr, "unlucky-agent:", err)
+		os.Exit(1)
 	}
 }
 
-func usage() {
-	fmt.Fprint(os.Stderr, `unlucky-agent is a crash-test bench for rollback tools
-
-  unlucky-agent scenarios list|validate [-dir scenarios]
-  unlucky-agent baselines
-  unlucky-agent manifest -root DIR [-name work] -o out.jsonl
-  unlucky-agent diff -base a.jsonl -observed b.jsonl [-exclude glob]... [-require meta]
-  unlucky-agent run -scenario scenarios/S02.yaml -baseline cp-r -out out/
-  unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -repeat 5 -out out/
-  unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
-  unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
-  unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
-  unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1
-  unlucky-agent report render out/report.json [-o report.md]
-  unlucky-agent report merge out/shard1/report.json out/shard2/report.json -o out/merged.json
-  unlucky-agent report check out/report.json [-fail-on FLAKY,ERROR]
-  unlucky-agent reproduce out/report.json -dir scenarios -out out/
-  unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
-  unlucky-agent adapter dirsnapshot
-  unlucky-agent run -scenario scenarios/S02.yaml -adapter '<command>' -out out/
-  unlucky-agent version
-`)
-}
-
-func cmdScenarios(args []string) error {
-	if len(args) == 0 {
-		return errors.New("scenarios: expected subcommand list or validate")
-	}
-
-	fs := flag.NewFlagSet("scenarios", flag.ExitOnError)
-
-	dir := fs.String("dir", "scenarios", "scenario directory")
-
-	if err := fs.Parse(args[1:]); err != nil {
-		return err
-	}
-
-	list, err := scenario.LoadDir(*dir)
+func cmdScenariosList(dir string) error {
+	list, err := scenario.LoadDir(dir)
 	if err != nil {
 		return err
 	}
 
-	switch args[0] {
-	case "list":
-		for _, s := range list {
-			fmt.Printf("%s  %-10s %-14s %s\n", s.ID, s.Group, s.Tiers, s.Title)
-		}
-
-		fmt.Printf("total: %d\n", len(list))
-
-		return nil
-	case "validate":
-		for _, s := range list {
-			fmt.Printf("%s ok\n", s.ID)
-		}
-
-		fmt.Printf("valid scenarios: %d\n", len(list))
-
-		return nil
-	default:
-		return fmt.Errorf("scenarios: unknown subcommand %q", args[0])
+	for _, s := range list {
+		fmt.Printf("%s  %-10s %-14s %s\n", s.ID, s.Group, s.Tiers, s.Title)
 	}
+
+	fmt.Printf("total: %d\n", len(list))
+
+	return nil
 }
 
-func cmdManifest(args []string) error {
-	fs := flag.NewFlagSet("manifest", flag.ExitOnError)
-	root := fs.String("root", "", "tree root")
-	name := fs.String("name", "work", "root name in the manifest")
-
-	out := fs.String("o", "", "output file")
-
-	if err := fs.Parse(args); err != nil {
+func cmdScenariosValidate(dir string) error {
+	list, err := scenario.LoadDir(dir)
+	if err != nil {
 		return err
 	}
 
-	if *root == "" || *out == "" {
+	for _, s := range list {
+		fmt.Printf("%s ok\n", s.ID)
+	}
+
+	fmt.Printf("valid scenarios: %d\n", len(list))
+
+	return nil
+}
+
+func cmdManifest(root, name, out string) error {
+	if root == "" || out == "" {
 		return errors.New("manifest: -root and -o are required")
 	}
 
-	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
 
-	tmp := *out + ".tmp"
+	tmp := out + ".tmp"
 
 	f, err := os.Create(tmp)
 	if err != nil {
 		return err
 	}
 
-	stats, err := manifest.Capture([]manifest.Root{{Name: *name, Dir: *root}}, f)
+	stats, err := manifest.Capture([]manifest.Root{{Name: name, Dir: root}}, f)
 	if err != nil {
 		f.Close()
 
@@ -188,45 +99,23 @@ func cmdManifest(args []string) error {
 		return err
 	}
 
-	if err := os.Rename(tmp, *out); err != nil {
+	if err := os.Rename(tmp, out); err != nil {
 		return err
 	}
 
-	fmt.Printf("%s: %d entries, %d bytes\n", *out, stats.Entries, stats.Bytes)
+	fmt.Printf("%s: %d entries, %d bytes\n", out, stats.Entries, stats.Bytes)
 
 	return nil
 }
 
-type globList []string
-
-func (g *globList) String() string { return strings.Join(*g, ",") }
-func (g *globList) Set(v string) error {
-	*g = append(*g, v)
-
-	return nil
-}
-
-func cmdDiff(args []string) error {
-	fs := flag.NewFlagSet("diff", flag.ExitOnError)
-	base := fs.String("base", "", "expected-state manifest")
-	obs := fs.String("observed", "", "observed-state manifest")
-	require := fs.String("require", "content", "content or meta")
-
-	var exclude globList
-
-	fs.Var(&exclude, "exclude", "exclusion glob (repeatable)")
-
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	if *base == "" || *obs == "" {
+func cmdDiff(base, observed, require string, exclude []string) error {
+	if base == "" || observed == "" {
 		return errors.New("diff: -base and -observed are required")
 	}
 
-	pol := oracle.Policy{Exclude: exclude, RequireMeta: *require == "meta"}
+	pol := oracle.Policy{Exclude: exclude, RequireMeta: require == "meta"}
 
-	res, err := oracle.DiffFiles(*base, *obs, pol)
+	res, err := oracle.DiffFiles(base, observed, pol)
 	if err != nil {
 		return err
 	}
@@ -294,11 +183,7 @@ func resolveAdapter(command, registryPath, id string) ([]string, string, string,
 	return entry.Command(), "adapter:" + entry.ID, entry.VersionPin, nil
 }
 
-func cmdAdapter(args []string) error {
-	if len(args) == 0 || args[0] != "dirsnapshot" {
-		return errors.New("adapter: expected the dirsnapshot subcommand")
-	}
-
+func cmdAdapterDirsnapshot() error {
 	return adapter.ServeDirsnapshot(os.Stdin, os.Stdout)
 }
 
@@ -366,87 +251,64 @@ func reportIDFor(started time.Time, shardIndex, shardCount int) string {
 	return id
 }
 
-func cmdRun(args []string) error {
-	fs := flag.NewFlagSet("run", flag.ExitOnError)
-	scenarioPath := fs.String("scenario", "", "scenario file")
-	baselineName := fs.String("baseline", "none", "baseline: none, cp-r, tar, fssnapshot or perfect")
-	outDir := fs.String("out", "out", "output directory")
-	restoreCmd := fs.String("restore", "", "restore command; overrides the baseline")
-	keep := fs.Bool("keep", false, "keep the temporary directory")
-	timeout := fs.Duration("timeout", 5*time.Minute, "per-step timeout")
-	repeat := fs.Int("repeat", 1, "consecutive runs per scenario; divergent verdicts become FLAKY")
-	all := fs.Bool("all", false, "run every scenario from -dir")
-	dir := fs.String("dir", "scenarios", "scenario directory for -all")
-	sandboxMode := fs.String("sandbox", "local", "sandbox driver: local, docker, incus or cube")
-	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
-	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
-	adapterCmd := fs.String("adapter", "", "adapter command; replaces -baseline and -restore")
-	registryPath := fs.String("registry", "", "adapter registry file")
-	adapterID := fs.String("adapter-id", "", "adapter id from the registry")
-	shardSpec := fs.String("shard", "", "run shard i/n of the scenario matrix (requires -all)")
-	skipSpec := fs.String("skip", "", "comma-separated scenario ids to skip")
-
-	memory := fs.Int("memory", sandbox.DefaultMemoryMB, "sandbox memory floor in MB (container drivers, scenarios may raise it)")
-
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	cubeCfg, err := resolveSandbox(*sandboxMode)
+func cmdRun(opts *runOptions) error {
+	cubeCfg, err := resolveSandbox(opts.sandboxMode)
 	if err != nil {
 		return err
 	}
 
-	if *repeat < 1 {
+	if opts.repeat < 1 {
 		return errors.New("run: -repeat must be >= 1")
 	}
 
-	adapterCommand, baselineLabel, versionPin, err := resolveAdapter(*adapterCmd, *registryPath, *adapterID)
+	adapterCommand, baselineLabel, versionPin, err := resolveAdapter(opts.adapter, opts.registry, opts.adapterID)
 	if err != nil {
 		return err
 	}
 
+	baselineName := opts.baselineName
+
 	if len(adapterCommand) > 0 {
-		if *restoreCmd != "" {
+		if opts.restoreCmd != "" {
 			return errors.New("run: -adapter and -restore are mutually exclusive")
 		}
 
-		if *baselineName != "none" {
+		if baselineName != "none" {
 			return errors.New("run: -adapter and -baseline are mutually exclusive")
 		}
 
-		if *sandboxMode != "local" {
+		if opts.sandboxMode != "local" {
 			return errors.New("run: -adapter requires -sandbox local")
 		}
 
-		*baselineName = "adapter"
+		baselineName = "adapter"
 	} else {
-		baselineLabel = *baselineName
+		baselineLabel = baselineName
 	}
 
-	if err := checkBaseline(*sandboxMode, *baselineName); err != nil {
+	if err := checkBaseline(opts.sandboxMode, baselineName); err != nil {
 		return err
 	}
 
-	if err := os.MkdirAll(*outDir, 0o755); err != nil {
+	if err := os.MkdirAll(opts.outDir, 0o755); err != nil {
 		return err
 	}
 
-	scenarios, err := loadScenarios(*scenarioPath, *all, *dir)
+	scenarios, err := loadScenarios(opts.scenario, opts.all, opts.dir)
 	if err != nil {
 		return err
 	}
 
-	shardIndex, shardCount, err := parseShard(*shardSpec)
+	shardIndex, shardCount, err := parseShard(opts.shard)
 	if err != nil {
 		return err
 	}
 
-	if shardCount > 0 && !*all {
+	if shardCount > 0 && !opts.all {
 		return errors.New("run: -shard requires -all")
 	}
 
-	scenarios = skipScenarios(scenarios, *skipSpec)
+	scenarios = skipScenarios(scenarios, opts.skip)
 
 	if shardCount > 0 {
 		scenarios = shardFilter(scenarios, shardIndex, shardCount)
@@ -461,20 +323,20 @@ func cmdRun(args []string) error {
 	started := time.Now()
 	imageDigest := ""
 
-	if *sandboxMode == "docker" {
-		imageDigest, err = sandbox.ImageDigest(*image)
+	if opts.sandboxMode == "docker" {
+		imageDigest, err = sandbox.ImageDigest(opts.image)
 		if err != nil {
 			return err
 		}
 	}
 
-	fp := report.BuildFingerprint(version, scenarios, *sandboxMode,
-		sandboxImageName(*sandboxMode, *image, *incusImage, cubeCfg.TemplateID), imageDigest, baselineLabel, *restoreCmd)
+	fp := report.BuildFingerprint(version, scenarios, opts.sandboxMode,
+		sandboxImageName(opts.sandboxMode, opts.image, opts.incusImage, cubeCfg.TemplateID), imageDigest, baselineLabel, opts.restoreCmd)
 
 	var can *sandbox.Canary
 
-	if containerMode(*sandboxMode) {
-		can, err = newCanary(*outDir)
+	if containerMode(opts.sandboxMode) {
+		can, err = newCanary(opts.outDir)
 		if err != nil {
 			return err
 		}
@@ -483,16 +345,16 @@ func cmdRun(args []string) error {
 	}
 
 	results, err := runScenarioList(scenarios, runSpec{
-		baseline:    *baselineName,
-		restoreCmd:  *restoreCmd,
-		outDir:      *outDir,
-		keep:        *keep,
-		timeout:     *timeout,
-		repeat:      *repeat,
-		sandboxMode: *sandboxMode,
-		image:       *image,
-		incusImage:  *incusImage,
-		memory:      *memory,
+		baseline:    baselineName,
+		restoreCmd:  opts.restoreCmd,
+		outDir:      opts.outDir,
+		keep:        opts.keep,
+		timeout:     opts.timeout,
+		repeat:      opts.repeat,
+		sandboxMode: opts.sandboxMode,
+		image:       opts.image,
+		incusImage:  opts.incusImage,
+		memory:      opts.memory,
 		cube:        cubeCfg,
 		adapterCmd:  adapterCommand,
 		adapterPin:  versionPin,
@@ -503,13 +365,13 @@ func cmdRun(args []string) error {
 
 	rep := report.New(reportIDFor(started, shardIndex, shardCount), version, baselineLabel, started, results, fp)
 
-	jsonPath := filepath.Join(*outDir, "report.json")
+	jsonPath := filepath.Join(opts.outDir, "report.json")
 
 	if err := report.WriteJSON(jsonPath, rep); err != nil {
 		return err
 	}
 
-	mdPath := filepath.Join(*outDir, "report.md")
+	mdPath := filepath.Join(opts.outDir, "report.md")
 
 	mf, err := os.Create(mdPath)
 	if err != nil {
@@ -769,34 +631,7 @@ func newCanary(outDir string) (*sandbox.Canary, error) {
 	return can, nil
 }
 
-func cmdReproduce(args []string) error {
-	fs := flag.NewFlagSet("reproduce", flag.ExitOnError)
-	dir := fs.String("dir", "scenarios", "scenario directory")
-	outDir := fs.String("out", "", "output directory")
-	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
-	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
-	memory := fs.Int("memory", sandbox.DefaultMemoryMB, "sandbox memory floor in MB (container drivers)")
-	timeout := fs.Duration("timeout", 5*time.Minute, "per-step timeout")
-
-	var reportPath string
-
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		reportPath = args[0]
-		args = args[1:]
-	}
-
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	if reportPath == "" && fs.NArg() > 0 {
-		reportPath = fs.Arg(0)
-	}
-
-	if reportPath == "" {
-		return errors.New("reproduce: report path is required")
-	}
-
+func cmdReproduce(opts *reproduceOptions, reportPath string) error {
 	head, err := reproduce.Load(reportPath)
 	if err != nil {
 		return err
@@ -821,17 +656,17 @@ func cmdReproduce(args []string) error {
 		return err
 	}
 
-	if *outDir != "" {
-		if err := os.MkdirAll(*outDir, 0o755); err != nil {
+	if opts.outDir != "" {
+		if err := os.MkdirAll(opts.outDir, 0o755); err != nil {
 			return err
 		}
 	}
 
 	rep, outcome, rerun, err := reproduce.Run(reproduce.Plan{
 		ReportPath:   reportPath,
-		ScenarioDir:  *dir,
+		ScenarioDir:  opts.dir,
 		ToolVersion:  version,
-		SandboxImage: sandboxImageName(mode, *image, *incusImage, cubeCfg.TemplateID),
+		SandboxImage: sandboxImageName(mode, opts.image, opts.incusImage, cubeCfg.TemplateID),
 	})
 	if err != nil {
 		return err
@@ -854,14 +689,14 @@ func cmdReproduce(args []string) error {
 
 		printCause(outcome)
 
-		if err := writeOutcome(*outDir, outcome); err != nil {
+		if err := writeOutcome(opts.outDir, outcome); err != nil {
 			return err
 		}
 
 		return errors.New("reproduce: fingerprint diverged")
 	}
 
-	local, err := scenario.LoadDir(*dir)
+	local, err := scenario.LoadDir(opts.dir)
 	if err != nil {
 		return err
 	}
@@ -879,7 +714,7 @@ func cmdReproduce(args []string) error {
 		}
 	}
 
-	runDir := *outDir
+	runDir := opts.outDir
 
 	if runDir == "" {
 		tmp, err := os.MkdirTemp("", "unlucky-agent-reproduce-")
@@ -907,12 +742,12 @@ func cmdReproduce(args []string) error {
 		baseline:    baselineName,
 		restoreCmd:  rep.Run.Fingerprint["restore_cmd"],
 		outDir:      runDir,
-		timeout:     *timeout,
+		timeout:     opts.timeout,
 		repeat:      1,
 		sandboxMode: mode,
-		image:       *image,
-		incusImage:  *incusImage,
-		memory:      *memory,
+		image:       opts.image,
+		incusImage:  opts.incusImage,
+		memory:      opts.memory,
 		cube:        cubeCfg,
 	})
 	if err != nil {
@@ -945,7 +780,7 @@ func cmdReproduce(args []string) error {
 		fmt.Printf("not reproduced: %d divergence(s)\n", diverged+len(outcome.Divergences))
 	}
 
-	if err := writeOutcome(*outDir, outcome); err != nil {
+	if err := writeOutcome(opts.outDir, outcome); err != nil {
 		return err
 	}
 
@@ -962,62 +797,7 @@ func printCause(outcome reproduce.Outcome) {
 	}
 }
 
-func cmdReport(args []string) error {
-	if len(args) == 0 {
-		return errors.New("report: expected subcommand render or merge")
-	}
-
-	switch args[0] {
-	case "render":
-		return cmdReportRender(args[1:])
-	case "merge":
-		return cmdReportMerge(args[1:])
-	case "check":
-		return cmdReportCheck(args[1:])
-	default:
-		return fmt.Errorf("report: unknown subcommand %q", args[0])
-	}
-}
-
-func splitFlags(args []string) ([]string, []string) {
-	var flags, paths []string
-
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-
-		if !strings.HasPrefix(arg, "-") {
-			paths = append(paths, arg)
-
-			continue
-		}
-
-		flags = append(flags, arg)
-
-		if !strings.Contains(arg, "=") && i+1 < len(args) {
-			i++
-			flags = append(flags, args[i])
-		}
-	}
-
-	return flags, paths
-}
-
-func cmdReportRender(args []string) error {
-	fs := flag.NewFlagSet("report render", flag.ExitOnError)
-	out := fs.String("o", "", "markdown output path")
-
-	flags, paths := splitFlags(args)
-
-	if err := fs.Parse(flags); err != nil {
-		return err
-	}
-
-	if len(paths) == 0 {
-		return errors.New("report render: report path is required")
-	}
-
-	reportPath := paths[0]
-
+func cmdReportRender(reportPath, out string) error {
 	rep, err := report.Load(reportPath)
 	if err != nil {
 		return err
@@ -1027,15 +807,15 @@ func cmdReportRender(args []string) error {
 		return fmt.Errorf("report render: unsupported report schema %d", rep.Schema)
 	}
 
-	if *out == "" {
-		*out = markdownPathFor(reportPath)
+	if out == "" {
+		out = markdownPathFor(reportPath)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
 
-	mf, err := os.Create(*out)
+	mf, err := os.Create(out)
 	if err != nil {
 		return err
 	}
@@ -1050,28 +830,17 @@ func cmdReportRender(args []string) error {
 		return err
 	}
 
-	fmt.Printf("rendered: %s\n", *out)
+	fmt.Printf("rendered: %s\n", out)
 
 	return nil
 }
 
-func cmdReportMerge(args []string) error {
-	fs := flag.NewFlagSet("report merge", flag.ExitOnError)
-	out := fs.String("o", "", "merged JSON output path")
-	mdOut := fs.String("md", "", "merged Markdown output path")
-	id := fs.String("id", "", "merged report id")
-
-	flags, paths := splitFlags(args)
-
-	if err := fs.Parse(flags); err != nil {
-		return err
-	}
-
+func cmdReportMerge(paths []string, out, mdOut, id string) error {
 	if len(paths) == 0 {
 		return errors.New("report merge: at least one report is required")
 	}
 
-	if *out == "" {
+	if out == "" {
 		return errors.New("report merge: -o is required")
 	}
 
@@ -1086,7 +855,7 @@ func cmdReportMerge(args []string) error {
 		reports = append(reports, rep)
 	}
 
-	mergedID := *id
+	mergedID := id
 	if mergedID == "" {
 		mergedID = fmt.Sprintf("merged-%d", time.Now().Unix())
 	}
@@ -1096,23 +865,23 @@ func cmdReportMerge(args []string) error {
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
 
-	if err := report.WriteJSON(*out, merged); err != nil {
+	if err := report.WriteJSON(out, merged); err != nil {
 		return err
 	}
 
-	if *mdOut == "" {
-		*mdOut = markdownPathFor(*out)
+	if mdOut == "" {
+		mdOut = markdownPathFor(out)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(*mdOut), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(mdOut), 0o755); err != nil {
 		return err
 	}
 
-	mf, err := os.Create(*mdOut)
+	mf, err := os.Create(mdOut)
 	if err != nil {
 		return err
 	}
@@ -1127,26 +896,13 @@ func cmdReportMerge(args []string) error {
 		return err
 	}
 
-	fmt.Printf("merged: %s, %s (%d scenarios)\n", *out, *mdOut, len(merged.Results))
+	fmt.Printf("merged: %s, %s (%d scenarios)\n", out, mdOut, len(merged.Results))
 
 	return nil
 }
 
-func cmdReportCheck(args []string) error {
-	fs := flag.NewFlagSet("report check", flag.ExitOnError)
-	failOn := fs.String("fail-on", "FLAKY,ERROR", "comma-separated verdicts that fail the check")
-
-	flags, paths := splitFlags(args)
-
-	if err := fs.Parse(flags); err != nil {
-		return err
-	}
-
-	if len(paths) == 0 {
-		return errors.New("report check: report path is required")
-	}
-
-	rep, err := report.Load(paths[0])
+func cmdReportCheck(reportPath, failOn string) error {
+	rep, err := report.Load(reportPath)
 	if err != nil {
 		return err
 	}
@@ -1157,8 +913,8 @@ func cmdReportCheck(args []string) error {
 
 	var verdicts []string
 
-	if *failOn != "" {
-		verdicts = strings.Split(*failOn, ",")
+	if failOn != "" {
+		verdicts = strings.Split(failOn, ",")
 	}
 
 	offending := report.Check(rep, verdicts)
@@ -1184,27 +940,16 @@ func markdownPathFor(path string) string {
 	return path + ".md"
 }
 
-func cmdDoctor(args []string) error {
-	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
-	sandboxMode := fs.String("sandbox", "local", "sandbox driver: local, docker, incus or cube")
-	image := fs.String("image", sandbox.DefaultImage, "sandbox image (docker driver)")
-	incusImage := fs.String("incus-image", sandbox.DefaultIncusImage, "sandbox image (incus driver)")
-	dir := fs.String("dir", "scenarios", "scenario directory")
-	jsonOut := fs.Bool("json", false, "print the result as JSON")
-
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
+func cmdDoctor(opts *doctorOptions) error {
 	result := doctor.Run(doctor.Options{
 		ToolVersion: version,
-		Sandbox:     *sandboxMode,
-		Image:       *image,
-		IncusImage:  *incusImage,
-		Dir:         *dir,
+		Sandbox:     opts.sandboxMode,
+		Image:       opts.image,
+		IncusImage:  opts.incusImage,
+		Dir:         opts.dir,
 	})
 
-	if *jsonOut {
+	if opts.json {
 		data, err := json.MarshalIndent(result, "", "  ")
 		if err != nil {
 			return err

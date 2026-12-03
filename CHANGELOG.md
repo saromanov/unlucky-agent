@@ -60,6 +60,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matrix runs on pushes to `main`. `report check <report.json> [-fail-on FLAKY,ERROR]` exits 1 with
   one line per offending scenario.
 
+### Changed
+
+- CLI dispatch moved to `spf13/cobra`: same commands, flags, defaults and exit codes, with
+  generated help and shell completion notes. `spf13/pflag` accepts `--flag`, and a compatibility
+  shim keeps the old single-dash spelling (`-scenario`, `-dir`, `-o`) working. Positional paths may
+  appear before or after flags. Reproduce still exits 3 for an outdated report.
+
 ## [0.2.0] - Unreleased
 
 ### Added
