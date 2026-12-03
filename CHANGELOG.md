@@ -5,7 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 ### Added
+
+- `cmdshim`: a bench binary installed first in `PATH` inside the sandbox that journals every
+  damage step with its path, `via=shell` or `via=tool`. Scenario S10 shows that shell mutations
+  (`sed -i`, truncation through `>`, a heredoc) bypass agent hooks while tool calls are visible to
+  them. The journal is saved as `<scenario>.journal.log` and rendered in the "Damage journal"
+  report section.
+- `fssnapshot` baseline: filesystem snapshots of the volume that holds the run directory,
+  through btrfs subvolumes (rootless), a ZFS dataset (`UNLUCKY_ZFS_DATASET`) or an LVM logical
+  volume (root only). The restore is byte-exact for content and metadata: hardlinks, sparse
+  holes, setuid bits and xattrs survive. Filesystems without snapshot support report
+  `SKIPPED_UNSUPPORTED` with the reason. The baseline is host-only and covers the `fs-snapshot`
+  tier, so on btrfs S05 restores files outside the project.
 
 - Run fingerprint: every report records `run.fingerprint` in JSON and a "Fingerprint" table in
   Markdown — tool version, Go version, platform, sandbox driver and image digest, baseline,
@@ -66,22 +80,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   generated help and shell completion notes. `spf13/pflag` accepts `--flag`, and a compatibility
   shim keeps the old single-dash spelling (`-scenario`, `-dir`, `-o`) working. Positional paths may
   appear before or after flags. Reproduce still exits 3 for an outdated report.
-
-## [0.2.0] - Unreleased
-
-### Added
-
-- `cmdshim`: a bench binary installed first in `PATH` inside the sandbox that journals every
-  damage step with its path, `via=shell` or `via=tool`. Scenario S10 shows that shell mutations
-  (`sed -i`, truncation through `>`, a heredoc) bypass agent hooks while tool calls are visible to
-  them. The journal is saved as `<scenario>.journal.log` and rendered in the "Damage journal"
-  report section.
-- `fssnapshot` baseline: filesystem snapshots of the volume that holds the run directory,
-  through btrfs subvolumes (rootless), a ZFS dataset (`UNLUCKY_ZFS_DATASET`) or an LVM logical
-  volume (root only). The restore is byte-exact for content and metadata: hardlinks, sparse
-  holes, setuid bits and xattrs survive. Filesystems without snapshot support report
-  `SKIPPED_UNSUPPORTED` with the reason. The baseline is host-only and covers the `fs-snapshot`
-  tier, so on btrfs S05 restores files outside the project.
 
 ## [0.1.0] - 2026-11-27
 

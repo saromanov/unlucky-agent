@@ -15,17 +15,23 @@ what a tool adds over the obvious answer.
 
 ## Status
 
-v0.1.0. Working release: scenario parser, manifest capture, oracle, report, runner with
-`none`, `cp-r`, `tar`, `fssnapshot` and `perfect` baselines, plus container sandboxes (`docker`, `incus`) and a
-CubeSandbox microVM driver (`cube`), with a pre-flight guard and a host canary. Scenarios cover git shadowing of untracked files (S01-S04), files outside
-the project (S05), large and sparse files (S06), special files with hardlinks, setuid, fifos and
-sockets (S07), path-name edge cases (S09), concurrent sessions, torn state, an interrupted
-restore and a restore overlapping a live writer (S13, S14, S15, S18), a corrupted `.git` and
-shadow repository (S16), a checkpoint under ~95% disk pressure (S17), rollback safety (S21),
-hook bypass by shell mutations (S10) and the cost of rollback on a 50k-file repository
-(S19, S20).
+v0.2.0. Working release: scenario parser, manifest capture, oracle with `perfect`/`none`
+invariants, report, runner with `none`, `cp-r`, `tar`, `fssnapshot`, `perfect` and `adapter`
+baselines, plus container sandboxes (`docker`, `incus`) and a CubeSandbox microVM driver (`cube`),
+with a pre-flight guard and a host canary. The 18 scenarios cover git shadowing of untracked files
+(S01-S04), files outside the project (S05), large and sparse files (S06), special files with
+hardlinks, setuid, fifos and sockets (S07), path-name edge cases (S09), concurrent sessions, torn
+state, an interrupted restore and a restore overlapping a live writer (S13, S14, S15, S18), a
+corrupted `.git` and shadow repository (S16), a checkpoint under ~95% disk pressure (S17),
+rollback safety (S21), hook bypass by shell mutations (S10) and the cost of rollback on a 50k-file
+repository (S19, S20).
 Heavy scenarios S06, S19, S20 need a host with 8+ GiB RAM.
-The adapter protocol (JSON-RPC over stdio for external rollback tools) is next.
+External rollback tools run as adapters over line-delimited JSON stdio, with the `dirsnapshot`
+reference adapter and a pinned `adapters.yaml` registry. Every report carries a fingerprint (tool,
+spec version, sandbox image, fixture hash and environment probes); `reproduce` reruns a recorded
+matrix and classifies a divergence as `environment` or `matrix`, and `doctor` checks the host
+before a run. `run -shard i/n` splits the matrix for CI, `report merge` combines shard reports and
+`report check` gates the Linux/macOS e2e pipeline.
 
 Working name: the repository name may change before the first public release.
 

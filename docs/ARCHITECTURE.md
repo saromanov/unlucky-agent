@@ -507,8 +507,8 @@ make e2e       # run the MVP matrix in a container
 make release   # goreleaser
 ```
 
-Release artifacts: `unlucky-agent` for linux/amd64, linux/arm64, darwin/arm64; SHA256SUMS; SBOM;
-image `ghcr.io/<org>/unlucky-agent-base:<version>` with a pinned digest.
+Release artifacts: `unlucky-agent` for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64;
+SHA256SUMS; SBOM; image `ghcr.io/<org>/unlucky-agent-base:<version>` with a pinned digest.
 
 Versioning:
 
