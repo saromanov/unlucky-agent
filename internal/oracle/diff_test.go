@@ -112,6 +112,10 @@ func TestDiffMetaAndExclude(t *testing.T) {
 	if len(res.Changed) != 0 {
 		t.Fatalf("the excluded .git must not appear in changed: %+v", res.Changed)
 	}
+
+	if res.Recall() != 1 {
+		t.Fatalf("a metadata defect must not reduce content recall, got %v", res.Recall())
+	}
 }
 
 func TestDiffAdded(t *testing.T) {

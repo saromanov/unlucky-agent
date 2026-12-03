@@ -133,7 +133,7 @@ func (d *Docker) runArgs(name string) []string {
 		"--security-opt", "no-new-privileges",
 		"--pids-limit", strconv.FormatInt(d.pids, 10),
 		"--memory", fmt.Sprintf("%dm", d.memoryMB),
-		"--tmpfs", fmt.Sprintf("%s:rw,nosuid,size=%dm,uid=1000,gid=1000,mode=0755", containerWork, d.workSize),
+		"--tmpfs", fmt.Sprintf("%s:rw,nosuid,size=%dm,uid=1000,gid=1000,mode=0755,exec", containerWork, d.workSize),
 		"--tmpfs", containerHome + ":rw,nosuid,noexec,size=64m,uid=1000,gid=1000,mode=0700",
 		"--tmpfs", fmt.Sprintf("%s:rw,nosuid,size=%dm,uid=1000,gid=1000,mode=0755", containerScratch, d.scratchSz),
 		"--mount", "type=bind,src=" + d.evidence + ",dst=" + containerEvidence,

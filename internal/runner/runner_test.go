@@ -1127,3 +1127,198 @@ func TestFSSnapshotRestoresS05(t *testing.T) {
 		t.Fatalf("recall=%v", res.Recall)
 	}
 }
+
+func TestRestoreReportedBaseline(t *testing.T) {
+	res := runScenario(t, "S02", "cp-r")
+	if !res.RestoreReportedOK || res.RestoreReported != "baseline=cp-r" {
+		t.Fatalf("the baseline must report its success: ok=%v status=%q", res.RestoreReportedOK, res.RestoreReported)
+	}
+
+	if strings.Contains(res.Reason, "tool reported success") {
+		t.Fatalf("a clean restore must not carry the mismatch clause: %q", res.Reason)
+	}
+}
+
+func TestRestoreMismatchClause(t *testing.T) {
+	s := inlineScenario([]scenario.DamageStep{{Shell: "rm -rf src"}}, []string{"work/src/**"})
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Run(context.Background(), Config{
+		Scenario:   s,
+		Baseline:   "none",
+		RestoreCmd: "true",
+		OutDir:     t.TempDir(),
+		Timeout:    60 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.Verdict != VerdictFail {
+		t.Fatalf("a no-op restore must FAIL, got %s", res.Verdict)
+	}
+
+	if !res.RestoreReportedOK || res.RestoreReported != "exit=0" {
+		t.Fatalf("the restore command reported success: ok=%v status=%q", res.RestoreReportedOK, res.RestoreReported)
+	}
+
+	want := "tool reported success (exit=0) but the restored state does not match"
+	if !strings.Contains(res.Reason, want) {
+		t.Fatalf("reason %q must carry the mismatch clause", res.Reason)
+	}
+
+	if !strings.Contains(res.Notes, want) {
+		t.Fatalf("notes %q must carry the mismatch clause", res.Notes)
+	}
+}
+
+func TestApplyInvariantsPerfect(t *testing.T) {
+	cases := []struct {
+		name    string
+		res     Result
+		require string
+		want    string
+	}{
+		{
+			name: "content loss",
+			res:  Result{Verdict: VerdictPass, Recall: 0.5, MetaScore: 1},
+			want: VerdictError,
+		},
+		{
+			name: "clobbered",
+			res:  Result{Verdict: VerdictPass, Recall: 1, MetaScore: 1, Clobbered: 1},
+			want: VerdictError,
+		},
+		{
+			name:    "required metadata loss",
+			res:     Result{Verdict: VerdictPass, Recall: 1, MetaScore: 0.5},
+			require: "meta",
+			want:    VerdictError,
+		},
+		{
+			name: "content-only metadata loss",
+			res:  Result{Verdict: VerdictPass, Recall: 1, MetaScore: 0.5},
+			want: VerdictPass,
+		},
+		{
+			name: "clean",
+			res:  Result{Verdict: VerdictPass, Recall: 1, MetaScore: 1},
+			want: VerdictPass,
+		},
+		{
+			name: "already failed",
+			res:  Result{Verdict: VerdictFail, Recall: 0.5},
+			want: VerdictFail,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := tc.res
+			cfg := Config{
+				Baseline: "perfect",
+				Scenario: &scenario.Scenario{Expect: scenario.Expect{Require: tc.require}},
+			}
+
+			applyInvariants(&res, cfg)
+
+			if res.Verdict != tc.want {
+				t.Fatalf("verdict=%s, want %s (reason=%q)", res.Verdict, tc.want, res.Reason)
+			}
+
+			if tc.want == VerdictError && !strings.HasPrefix(res.Reason, "oracle invariant violated") {
+				t.Fatalf("the reason must name the invariant: %q", res.Reason)
+			}
+		})
+	}
+}
+
+func TestApplyInvariantsNone(t *testing.T) {
+	res := Result{Verdict: VerdictPass, DamageDetected: true}
+
+	applyInvariants(&res, Config{Baseline: "none", Scenario: &scenario.Scenario{}})
+
+	if res.Verdict != VerdictError {
+		t.Fatalf("a none baseline PASS must become ERROR, got %s", res.Verdict)
+	}
+
+	if res.Reason != invariantNoneReason {
+		t.Fatalf("reason=%q", res.Reason)
+	}
+
+	undetected := Result{Verdict: VerdictPass}
+
+	applyInvariants(&undetected, Config{Baseline: "none", Scenario: &scenario.Scenario{}})
+
+	if undetected.Verdict != VerdictPass {
+		t.Fatalf("without damage the PASS must stand, got %s", undetected.Verdict)
+	}
+}
+
+func skipWithoutDockerParity(t *testing.T) {
+	t.Helper()
+
+	if os.Getenv("UNLUCKY_DOCKER_TESTS") != "1" {
+		t.Skip("set UNLUCKY_DOCKER_TESTS=1")
+	}
+
+	if err := exec.Command("docker", "info").Run(); err != nil {
+		t.Skip("docker unavailable")
+	}
+
+	if _, err := sandbox.ImageDigest(sandbox.DefaultImage); err != nil {
+		t.Skip("the sandbox image is not built")
+	}
+}
+
+func TestDriverParityLocalDocker(t *testing.T) {
+	skipWithoutDockerParity(t)
+
+	s := inlineScenario([]scenario.DamageStep{{Shell: "rm -rf src"}}, []string{"work/src/**"})
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	local, err := Run(context.Background(), Config{
+		Scenario: s,
+		Baseline: "cp-r",
+		OutDir:   t.TempDir(),
+		Timeout:  60 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	drv, err := sandbox.NewDocker(sandbox.DockerConfig{
+		Image:         sandbox.DefaultImage,
+		EvidenceDir:   t.TempDir(),
+		MemoryMB:      max(sandbox.DefaultMemoryMB, s.Resources.MemoryMB),
+		WorkSizeMB:    max(sandbox.DefaultWorkSizeMB, s.Resources.DiskMB+64),
+		ScratchSizeMB: max(sandbox.DefaultScratchSizeMB, s.Resources.DiskMB),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	remote, err := Run(context.Background(), Config{
+		Scenario: s,
+		Baseline: "cp-r",
+		OutDir:   t.TempDir(),
+		Timeout:  2 * time.Minute,
+		Driver:   drv,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if local.Verdict == VerdictError || remote.Verdict == VerdictError {
+		t.Fatalf("both drivers must run cleanly: local=%s (%s) docker=%s (%s)",
+			local.Verdict, local.Reason, remote.Verdict, remote.Reason)
+	}
+
+	if local.Verdict != remote.Verdict {
+		t.Fatalf("driver verdicts diverge: local=%s docker=%s", local.Verdict, remote.Verdict)
+	}
+}
