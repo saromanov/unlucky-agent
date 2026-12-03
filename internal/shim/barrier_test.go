@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
@@ -110,6 +111,10 @@ func TestHelperHoldFlock(t *testing.T) {
 }
 
 func TestWaitHeldAndWaitFree(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("util-linux flock is not available on this platform")
+	}
+
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, Dir()), 0o755); err != nil {
 		t.Fatal(err)

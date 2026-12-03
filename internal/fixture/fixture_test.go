@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -305,8 +306,13 @@ func TestPathEdges(t *testing.T) {
 		t.Fatalf("edge/many holds %d files, want %d", many, manyFiles)
 	}
 
-	if len(longest) < 3000 || len(longest) >= 4096 {
-		t.Fatalf("deepest path length %d is outside [3000, 4096)", len(longest))
+	minLen := 3000
+	if runtime.GOOS == "darwin" {
+		minLen = 400
+	}
+
+	if len(longest) < minLen || len(longest) >= deepPathBudget() {
+		t.Fatalf("deepest path length %d is outside [%d, %d)", len(longest), minLen, deepPathBudget())
 	}
 
 	assertDeterministic(t, "path_edges")

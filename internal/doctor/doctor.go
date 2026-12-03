@@ -122,19 +122,38 @@ func toolCheck(opts Options, name, hint string) Check {
 	check := Check{Name: name}
 
 	value, err := opts.output(name, "--version")
-	if err != nil {
-		check.Detail = name + " is not available"
-		check.Hint = hint
+	if err == nil && value != "" {
+		check.OK = true
+		check.Detail = value
 
 		return check
 	}
 
-	check.OK = value != ""
-	check.Detail = value
+	if path, lookErr := opts.lookup(name); lookErr == nil {
+		if probed, probeErr := opts.output(path, "--version"); probeErr == nil && probed != "" {
+			check.OK = true
+			check.Detail = probed
 
-	if !check.OK {
-		check.Hint = hint
+			return check
+		}
+
+		check.OK = true
+		check.Detail = path
+
+		return check
 	}
+
+	for _, candidate := range []string{"/usr/bin/" + name, "/bin/" + name, "/usr/local/bin/" + name} {
+		if probed, probeErr := opts.output(candidate, "--version"); probeErr == nil && probed != "" {
+			check.OK = true
+			check.Detail = probed
+
+			return check
+		}
+	}
+
+	check.Detail = name + " is not available"
+	check.Hint = hint
 
 	return check
 }

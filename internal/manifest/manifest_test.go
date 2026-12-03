@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -119,6 +120,10 @@ func decode(t *testing.T, data []byte) []Entry {
 }
 
 func TestCaptureSpecialTypes(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("sparse-file block accounting is linux-specific")
+	}
+
 	dir := t.TempDir()
 
 	sparse := filepath.Join(dir, "sparse.bin")

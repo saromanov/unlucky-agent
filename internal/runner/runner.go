@@ -249,6 +249,15 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	var adapterProcess *adapterRun
 
+	if scenarioHasBarrier(cfg.Scenario) {
+		if _, err := drv.Exec(ctx, "command -v flock >/dev/null 2>&1", cfg.Timeout); err != nil {
+			res.Verdict = VerdictSkipped
+			res.Reason = "flock is not available; barrier scenarios need util-linux flock"
+
+			return res, nil
+		}
+	}
+
 	if cfg.Baseline == "adapter" {
 		adapterProcess, err = startAdapterRun(ctx, cfg, work, home, filepath.Join(root, "adapter-scratch"), res)
 		if err != nil {
@@ -1408,6 +1417,20 @@ func hasPostEdit(s *scenario.Scenario) bool {
 	}
 
 	return false
+}
+
+func scenarioHasBarrier(s *scenario.Scenario) bool {
+	return stepListHasBarrier(s.Damage)
+}
+
+func stepListHasBarrier(steps []scenario.DamageStep) bool {
+	return slices.ContainsFunc(steps, func(step scenario.DamageStep) bool {
+		if step.Barrier != "" {
+			return true
+		}
+
+		return slices.ContainsFunc(step.Parallel, stepListHasBarrier)
+	})
 }
 
 func verdictReason(diff *oracle.Result) string {
