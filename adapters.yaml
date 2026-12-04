@@ -1,0 +1,13 @@
+adapters:
+  - id: dirsnapshot
+    tier: staging
+    binary: bin/unlucky-agent
+    args: ["adapter", "dirsnapshot"]
+    version_pin: "1.0.0"
+    image_digest: ""
+  - id: gitshadow
+    tier: git-shadow
+    binary: bin/unlucky-agent
+    args: ["adapter", "gitshadow"]
+    version_pin: "1.0.0"
+    image_digest: ""

@@ -187,6 +187,10 @@ func cmdAdapterDirsnapshot() error {
 	return adapter.ServeDirsnapshot(os.Stdin, os.Stdout)
 }
 
+func cmdAdapterGitshadow() error {
+	return adapter.ServeGitshadow(os.Stdin, os.Stdout)
+}
+
 func parseShard(spec string) (int, int, error) {
 	if spec == "" {
 		return 0, 0, nil
@@ -831,6 +835,25 @@ func cmdReportRender(reportPath, out string) error {
 	}
 
 	fmt.Printf("rendered: %s\n", out)
+
+	return nil
+}
+
+func cmdReportSite(paths []string, out string) error {
+	if out == "" {
+		return errors.New("report site: -o is required")
+	}
+
+	reports, err := report.LoadReports(paths)
+	if err != nil {
+		return fmt.Errorf("report site: %w", err)
+	}
+
+	if err := report.WriteSite(out, reports); err != nil {
+		return fmt.Errorf("report site: %w", err)
+	}
+
+	fmt.Printf("site: %s/index.html\n", out)
 
 	return nil
 }

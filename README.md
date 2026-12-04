@@ -27,11 +27,13 @@ rollback safety (S21), hook bypass by shell mutations (S10) and the cost of roll
 repository (S19, S20).
 Heavy scenarios S06, S19, S20 need a host with 8+ GiB RAM.
 External rollback tools run as adapters over line-delimited JSON stdio, with the `dirsnapshot`
-reference adapter and a pinned `adapters.yaml` registry. Every report carries a fingerprint (tool,
+reference adapter, the T1 `gitshadow` adapter and a pinned `adapters.yaml` registry. Every report
+carries a fingerprint (tool,
 spec version, sandbox image, fixture hash and environment probes); `reproduce` reruns a recorded
 matrix and classifies a divergence as `environment` or `matrix`, and `doctor` checks the host
-before a run. `run -shard i/n` splits the matrix for CI, `report merge` combines shard reports and
-`report check` gates the Linux/macOS e2e pipeline.
+before a run. `run -shard i/n` splits the matrix for CI, `report merge` combines shard reports,
+`report check` gates the Linux/macOS e2e pipeline and `report site` renders a leaderboard HTML
+from several reports.
 
 Working name: the repository name may change before the first public release.
 
@@ -135,6 +137,16 @@ ids. Results are sorted by scenario id; `started_at` is the minimum and `finishe
 `report render` re-renders the Markdown from an existing JSON without rerunning anything, and a
 merged report reproduces as a whole with `reproduce`.
 
+`report site` builds a static leaderboard (`index.html`) from several reports: a summary of
+verdict counts per tool and a scenario × tool matrix with the verdict of every tool on every
+scenario. Verdicts are comparable only within the same class and fingerprint; the report
+fingerprints are listed on the page.
+
+```sh
+./bin/unlucky-agent report site out/cp-r/report.json out/tar/report.json out/adapter/report.json \
+  -o site/
+```
+
 Scenarios that cannot fit the sandbox are recorded as `SKIPPED_UNSUPPORTED` instead of failing with
 `ENOSPC`: the docker/incus/cube check compares `scenario.memory_mb` and the tmpfs sizes with
 `-memory`, the local driver checks free space under the temp directory (three times `disk_mb`).
@@ -172,6 +184,21 @@ into `scratch` at the checkpoint and copies them back on restore, keeping the `p
   -adapter "$(pwd)/bin/unlucky-agent adapter dirsnapshot" -out out/adapter
 ```
 
+The built-in `gitshadow` adapter is the T1 (git-shadow) reference: it checkpoints `work` and
+`home` into a hidden shadow git repository under `scratch` (files ignored by the workspace
+`.gitignore` are captured with `-f`; the workspace `.git` and `.git-shadow` directories are
+captured as content, so S16 can rebuild both), and restores by wiping the trees and checking out
+the recorded commit. It represents the Cline-style checkpoint class: untracked and gitignored
+files are restored and paths in `preserve` survive a restore. Class boundaries it exposes
+honestly: fifos and unix sockets cannot be stored in git (S07 fails on them), file metadata
+beyond the exec bit is not preserved (meta score 0 on restores), and everything outside `work`
+and `home` is out of scope. It needs the `git` binary in the adapter environment.
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
+  -adapter "$(pwd)/bin/unlucky-agent adapter gitshadow" -out out/gitshadow
+```
+
 The report baseline is `adapter:<id-or-command>`. `-adapter` requires `-sandbox local` and is
 mutually exclusive with `-baseline` and `-restore`.
 
@@ -183,6 +210,12 @@ adapters:
     tier: staging
     binary: bin/unlucky-agent
     args: ["adapter", "dirsnapshot"]
+    version_pin: "1.0.0"
+    image_digest: ""
+  - id: gitshadow
+    tier: git-shadow
+    binary: bin/unlucky-agent
+    args: ["adapter", "gitshadow"]
     version_pin: "1.0.0"
     image_digest: ""
 ```
