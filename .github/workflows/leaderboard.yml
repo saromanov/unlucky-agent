@@ -1,0 +1,99 @@
+name: leaderboard
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scenarios/**"
+      - "cmd/**"
+      - "internal/**"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: leaderboard
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: true
+
+      - name: build
+        run: make build
+
+      - name: matrix none
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline none \
+            -repeat 1 -skip S06,S19,S20 -out out/none
+
+      - name: matrix cp-r
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r \
+            -repeat 1 -skip S06,S19,S20 -out out/cp-r
+
+      - name: matrix tar
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline tar \
+            -repeat 1 -skip S06,S19,S20 -out out/tar
+
+      - name: matrix fssnapshot
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline fssnapshot \
+            -repeat 1 -skip S06,S19,S20 -out out/fssnapshot
+
+      - name: matrix perfect
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios -baseline perfect \
+            -repeat 1 -skip S06,S19,S20 -out out/perfect
+
+      - name: matrix dirsnapshot adapter
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios \
+            -registry adapters.yaml -adapter-id dirsnapshot \
+            -repeat 1 -skip S06,S19,S20 -out out/dirsnapshot
+
+      - name: matrix gitshadow adapter
+        run: |
+          ./bin/unlucky-agent run -all -dir scenarios \
+            -registry adapters.yaml -adapter-id gitshadow \
+            -repeat 1 -skip S06,S19,S20 -out out/gitshadow
+
+      - name: leaderboard
+        run: |
+          ./bin/unlucky-agent report site \
+            out/none/report.json out/cp-r/report.json out/tar/report.json \
+            out/fssnapshot/report.json out/perfect/report.json \
+            out/dirsnapshot/report.json out/gitshadow/report.json -o site/
+
+      - name: check gate
+        run: |
+          ./bin/unlucky-agent report check out/perfect/report.json
+          ./bin/unlucky-agent report check out/none/report.json -fail-on FLAKY,ERROR,PASS
+
+      - name: setup pages
+        uses: actions/configure-pages@v5
+
+      - name: upload pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/
+
+      - name: deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
