@@ -8,3 +8,4 @@ coverage.out
 
 # agent guide is tracked in this repo
 !AGENTS.md
+/site/
