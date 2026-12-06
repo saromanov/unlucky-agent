@@ -295,14 +295,31 @@ func newDoctorCmd() *cobra.Command {
 func newReportCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "report",
-		Short: "Render, merge or check reports",
+		Short: "Render, merge, check or site reports",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return errors.New("report: expected subcommand render, merge or check")
+			return errors.New("report: expected subcommand render, merge, check or site")
 		},
 	}
 
-	cmd.AddCommand(newReportRenderCmd(), newReportMergeCmd(), newReportCheckCmd())
+	cmd.AddCommand(newReportRenderCmd(), newReportMergeCmd(), newReportCheckCmd(), newReportSiteCmd())
+
+	return cmd
+}
+
+func newReportSiteCmd() *cobra.Command {
+	var out string
+
+	cmd := &cobra.Command{
+		Use:   "site <report.json>...",
+		Short: "Render a static leaderboard HTML from several reports",
+		Args:  cobra.MinimumNArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return cmdReportSite(args, out)
+		},
+	}
+
+	cmd.Flags().StringVarP(&out, "o", "o", "", "output directory")
 
 	return cmd
 }
@@ -375,7 +392,7 @@ func newAdapterCmd() *cobra.Command {
 		Short: "Run a built-in adapter",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return errors.New("adapter: expected the dirsnapshot subcommand")
+			return errors.New("adapter: expected the dirsnapshot or gitshadow subcommand")
 		},
 	}
 
@@ -385,6 +402,15 @@ func newAdapterCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return cmdAdapterDirsnapshot()
+		},
+	})
+
+	cmd.AddCommand(&cobra.Command{
+		Use:   "gitshadow",
+		Short: "Shadow git adapter that checkpoints work and home into a hidden repository",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return cmdAdapterGitshadow()
 		},
 	})
 

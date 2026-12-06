@@ -5,6 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `gitshadow` adapter: the T1 (git-shadow) reference implementation. It checkpoints `work` and
+  `home` into a hidden shadow git repository under `scratch` (workspace `.gitignore` is ignored,
+  the workspace `.git` is excluded by design), restores by wiping the trees and checking out the
+  recorded commit, and keeps `preserve` paths. Represents the Cline-style checkpoint class;
+  needs the `git` binary in the adapter environment.
+- `report site`: renders a static leaderboard `index.html` from several run reports — a verdict
+  summary per tool and a scenario × tool matrix with per-cell recall/meta/clobbered details and
+  report fingerprints.
+- `leaderboard` GitHub Actions workflow: runs the reference baselines (`none`, `cp-r`, `tar`,
+  `fssnapshot`, `perfect`) on pushes to `main` and deploys the generated leaderboard to GitHub
+  Pages. Pages must be enabled once in the repository settings (Source: GitHub Actions).
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
