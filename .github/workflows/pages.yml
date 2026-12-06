@@ -1,0 +1,54 @@
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: true
+      - name: build
+        run: make build
+      - name: doctor
+        run: ./bin/unlucky-agent doctor
+      - name: matrix none
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline none -skip S06,S19,S20 -out out/none
+      - name: matrix cp-r
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -skip S06,S19,S20 -out out/cp-r
+      - name: matrix tar
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline tar -skip S06,S19,S20 -out out/tar
+      - name: matrix fssnapshot
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline fssnapshot -skip S06,S19,S20 -out out/fssnapshot
+      - name: matrix perfect
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline perfect -skip S06,S19,S20 -out out/perfect
+      - name: report site
+        run: ./bin/unlucky-agent report site -in out/none -in out/cp-r -in out/tar -in out/fssnapshot -in out/perfect -out site -dir scenarios
+      - name: upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leaderboard-reports
+          path: out/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: configure pages
+        uses: actions/configure-pages@v5
+      - name: upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: deploy
+        uses: actions/deploy-pages@v4
