@@ -11,3 +11,9 @@ adapters:
     args: ["adapter", "gitshadow"]
     version_pin: "1.0.0"
     image_digest: ""
+  - id: gitrepo
+    tier: git-shadow
+    binary: bin/unlucky-agent
+    args: ["adapter", "gitrepo"]
+    version_pin: "1.0.0"
+    image_digest: ""

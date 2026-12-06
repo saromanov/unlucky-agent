@@ -27,12 +27,14 @@ func siteTestReports(started time.Time) []*Report {
 		{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0.5, Clobbered: 2, Reason: "missing 1; changed 0"},
 		{ScenarioID: "S03", Verdict: runner.VerdictPass, Recall: 1},
 	}, nil)
+	cpR.Run.Repeat = 3
 
 	none := New("run-none", "1.0.0", "none", started, []runner.Result{
 		{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
 		{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 		{ScenarioID: "S03", Verdict: runner.VerdictFlaky, Recall: 0.5, Reason: "verdicts diverged over 3 runs"},
 	}, nil)
+	none.Run.Repeat = 3
 
 	return []*Report{none, cpR}
 }
@@ -59,9 +61,11 @@ func TestWriteSite(t *testing.T) {
 		`class="verdict pass">PASS<`,
 		`class="verdict fail">FAIL<`,
 		`class="verdict flaky">FLAKY<`,
-		"PASS 2</span>",
-		"FAIL 2</span>",
-		"FLAKY 1</span>",
+		"pass 2</span>",
+		"fail 2</span>",
+		"flaky 1</span>",
+		"unsupported 0</span>",
+		"n=3",
 		"missing 1",
 		">loss<",
 		">meta<",
@@ -88,6 +92,33 @@ func TestWriteSite(t *testing.T) {
 	} {
 		if !strings.Contains(writeup, want) {
 			t.Fatalf("writeup must contain %q:\n%s", want, writeup)
+		}
+	}
+}
+
+func TestWriteSiteUnsupportedIsNotFail(t *testing.T) {
+	out := t.TempDir()
+
+	rep := New("run", "1.0.0", "cp-r", time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC), []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S02", Verdict: runner.VerdictSkipped, Reason: "requires fssnapshot"},
+		{ScenarioID: "S03", Verdict: runner.VerdictSkipped, Reason: "requires fssnapshot"},
+	}, nil)
+	rep.Run.Repeat = 5
+
+	if err := WriteSite(out, []*Report{rep}, siteTestMeta()); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+	for _, want := range []string{
+		`class="count fail">fail 0</span>`,
+		`class="count unsupported">unsupported 2</span>`,
+		"n=5",
+	} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("index must contain %q:\n%s", want, index)
 		}
 	}
 }

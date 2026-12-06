@@ -27,6 +27,7 @@ type Run struct {
 	GoVersion   string            `json:"go_version"`
 	Platform    string            `json:"platform"`
 	Baseline    string            `json:"baseline"`
+	Repeat      int               `json:"repeat"`
 	Fingerprint map[string]string `json:"fingerprint"`
 }
 
@@ -81,6 +82,7 @@ const markdownTmpl = `# unlucky-agent: run report
 - Version: {{.Run.Version}}
 - Platform: {{.Run.Platform}}
 - Baseline: {{.Run.Baseline}}
+- Repeat: {{.Run.Repeat}}
 
 {{if .FingerprintTable}}## Fingerprint
 

@@ -43,15 +43,16 @@ type siteRow struct {
 }
 
 type siteColumn struct {
-	Baseline string
-	Run      string
-	Groups   string
-	Pass     int
-	Fail     int
-	Flaky    int
-	Error    int
-	Skipped  int
-	Total    int
+	Baseline    string
+	Run         string
+	Groups      string
+	Repeat      int
+	Pass        int
+	Fail        int
+	Flaky       int
+	Error       int
+	Unsupported int
+	Total       int
 }
 
 type siteCostRow struct {
@@ -254,6 +255,7 @@ func siteColumnFor(it siteInput, meta map[string]ScenarioInfo) siteColumn {
 	col := siteColumn{
 		Baseline: it.label,
 		Run:      it.rep.Run.StartedAt.UTC().Format("2006-01-02 15:04"),
+		Repeat:   it.rep.Run.Repeat,
 	}
 	groups := map[string][2]int{}
 
@@ -270,7 +272,7 @@ func siteColumnFor(it siteInput, meta map[string]ScenarioInfo) siteColumn {
 		case runner.VerdictError:
 			col.Error++
 		default:
-			col.Skipped++
+			col.Unsupported++
 		}
 
 		group := meta[res.ScenarioID].Group
@@ -344,7 +346,7 @@ func verdictClass(verdict string) string {
 	case runner.VerdictError:
 		return "error"
 	case runner.VerdictSkipped:
-		return "skipped"
+		return "unsupported"
 	default:
 		return "pending"
 	}
@@ -417,7 +419,7 @@ thead th{background:#161b22}
 .count.fail,.verdict.fail{color:#f85149}
 .count.flaky,.verdict.flaky{color:#d29922}
 .count.error,.verdict.error{color:#b62324}
-.count.skipped,.verdict.skipped,.verdict.pending{color:#8b949e}
+.count.unsupported,.verdict.unsupported,.verdict.pending{color:#8b949e}
 .id{font-weight:600}
 .group{color:#8b949e}
 .cell{min-width:130px}
@@ -458,7 +460,7 @@ const siteIndexTmpl = `<!doctype html>
 <tr>
 <th>Scenario</th>
 <th>Group</th>
-{{range .Columns}}<th class="column"><div class="baseline">{{.Baseline}}</div><div class="run">{{.Run}}</div><div class="counts"><span class="count pass">PASS {{.Pass}}</span><span class="count fail">FAIL {{.Fail}}</span><span class="count flaky">FLAKY {{.Flaky}}</span><span class="count error">ERROR {{.Error}}</span></div><div class="score">{{.Pass}}/{{.Total}} pass</div></th>{{end}}
+{{range .Columns}}<th class="column"><div class="baseline">{{.Baseline}}</div><div class="run">{{.Run}}{{if .Repeat}} &middot; n={{.Repeat}}{{end}}</div><div class="counts"><span class="count pass">pass {{.Pass}}</span><span class="count fail">fail {{.Fail}}</span><span class="count flaky">flaky {{.Flaky}}</span><span class="count error">error {{.Error}}</span><span class="count unsupported">unsupported {{.Unsupported}}</span></div><div class="score">{{.Pass}}/{{.Total}} pass</div></th>{{end}}
 </tr>
 </thead>
 <tbody>

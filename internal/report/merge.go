@@ -101,6 +101,7 @@ func Merge(reports []*Report, id string) (*Report, error) {
 			GoVersion:   first.Run.GoVersion,
 			Platform:    first.Run.Platform,
 			Baseline:    first.Run.Baseline,
+			Repeat:      first.Run.Repeat,
 			Fingerprint: fingerprint,
 		},
 		Results: results,

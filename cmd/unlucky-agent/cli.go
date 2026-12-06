@@ -227,7 +227,7 @@ func newRunCmd() *cobra.Command {
 	flags.StringVar(&opts.restoreCmd, "restore", "", "restore command; overrides the baseline")
 	flags.BoolVar(&opts.keep, "keep", false, "keep the temporary directory")
 	flags.DurationVar(&opts.timeout, "timeout", 5*time.Minute, "per-step timeout")
-	flags.IntVar(&opts.repeat, "repeat", 1, "consecutive runs per scenario; divergent verdicts become FLAKY")
+	flags.IntVar(&opts.repeat, "repeat", 5, "consecutive runs per scenario; divergent verdicts become FLAKY")
 	flags.BoolVar(&opts.all, "all", false, "run every scenario from -dir")
 	flags.StringVar(&opts.dir, "dir", "scenarios", "scenario directory for -all")
 	flags.StringVar(&opts.sandboxMode, "sandbox", "local", "sandbox driver: local, docker, incus or cube")
@@ -401,7 +401,7 @@ func newAdapterCmd() *cobra.Command {
 		Short: "Run a built-in adapter",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return errors.New("adapter: expected the dirsnapshot or gitshadow subcommand")
+			return errors.New("adapter: expected the dirsnapshot, gitshadow or gitrepo subcommand")
 		},
 	}
 
@@ -420,6 +420,15 @@ func newAdapterCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return cmdAdapterGitshadow()
+		},
+	})
+
+	cmd.AddCommand(&cobra.Command{
+		Use:   "gitrepo",
+		Short: "Naive git adapter that checkpoints the work tree inside its own .git",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return cmdAdapterGitrepo()
 		},
 	})
 

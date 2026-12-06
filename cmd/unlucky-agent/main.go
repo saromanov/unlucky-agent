@@ -191,6 +191,10 @@ func cmdAdapterGitshadow() error {
 	return adapter.ServeGitshadow(os.Stdin, os.Stdout)
 }
 
+func cmdAdapterGitrepo() error {
+	return adapter.ServeGitrepo(os.Stdin, os.Stdout)
+}
+
 func parseShard(spec string) (int, int, error) {
 	if spec == "" {
 		return 0, 0, nil
@@ -368,6 +372,7 @@ func cmdRun(opts *runOptions) error {
 	}
 
 	rep := report.New(reportIDFor(started, shardIndex, shardCount), version, baselineLabel, started, results, fp)
+	rep.Run.Repeat = opts.repeat
 
 	jsonPath := filepath.Join(opts.outDir, "report.json")
 

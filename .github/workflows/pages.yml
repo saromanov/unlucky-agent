@@ -13,7 +13,7 @@ concurrency:
 jobs:
   site:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -25,21 +25,24 @@ jobs:
       - name: doctor
         run: ./bin/unlucky-agent doctor
       - name: matrix none
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline none -skip S06,S19,S20 -out out/none
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline none -repeat 3 -skip S06,S19,S20 -out out/none
       - name: matrix cp-r
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -skip S06,S19,S20 -out out/cp-r
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -repeat 3 -skip S06,S19,S20 -out out/cp-r
       - name: matrix tar
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline tar -skip S06,S19,S20 -out out/tar
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline tar -repeat 3 -skip S06,S19,S20 -out out/tar
       - name: matrix fssnapshot
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline fssnapshot -skip S06,S19,S20 -out out/fssnapshot
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline fssnapshot -repeat 3 -skip S06,S19,S20 -out out/fssnapshot
       - name: matrix perfect
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline perfect -skip S06,S19,S20 -out out/perfect
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline perfect -repeat 3 -skip S06,S19,S20 -out out/perfect
       - name: matrix dirsnapshot adapter
-        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id dirsnapshot -skip S06,S19,S20 -out out/adapter-dirsnapshot
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id dirsnapshot -repeat 3 -skip S06,S19,S20 -out out/adapter-dirsnapshot
       - name: matrix gitshadow adapter
-        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitshadow -skip S06,S19,S20 -out out/adapter-gitshadow
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitshadow -repeat 3 -skip S06,S19,S20 -out out/adapter-gitshadow
+      - name: matrix gitrepo adapter
+        continue-on-error: true
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitrepo -repeat 3 -skip S06,S19,S20 -out out/adapter-gitrepo
       - name: report site
-        run: ./bin/unlucky-agent report site -in out/none -in out/cp-r -in out/tar -in out/fssnapshot -in out/perfect -in out/adapter-dirsnapshot -in out/adapter-gitshadow -out site -dir scenarios
+        run: ./bin/unlucky-agent report site -in out/none -in out/cp-r -in out/tar -in out/fssnapshot -in out/perfect -in out/adapter-dirsnapshot -in out/adapter-gitshadow -in out/adapter-gitrepo -out site -dir scenarios
       - name: upload reports
         if: always()
         uses: actions/upload-artifact@v4

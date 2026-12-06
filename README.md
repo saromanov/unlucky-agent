@@ -16,13 +16,34 @@ of the tree and compares it with the reference state using formal rules.
   a CI workflow regenerates and publishes it to GitHub Pages on every push to `main`.
 - **Sandboxes**: `local` (plain subprocess), `docker`, `incus` (hardened containers), `cube`
   (microVM), with a pre-flight guard and a host canary.
-- **Scenarios** (S01–S21): git shadowing of untracked files, files outside the project, large and
-  sparse files, hardlinks/setuid/fifos/sockets, path edge cases, concurrent and torn state,
-  corrupted `.git`, ~95% disk pressure, hook bypass by shell mutations, and rollback cost on a
-  50k-file repository (S06, S19, S20 need 8+ GiB RAM).
+- **Scenarios**: a 21-id catalog of loss, metadata, semantics, failure, safety and cost cases;
+  S06, S19 and S20 need 8+ GiB RAM.
 - **Reproducibility**: every report carries a fingerprint (tool, spec version, sandbox image,
   fixture hash, environment probes); `reproduce` reruns a recorded matrix and classifies a
   divergence as `environment` or `matrix`.
+
+The scenario catalog (S08, S11 and S12 are not part of it):
+
+| Scenario | Group | What it tests |
+|---|---|---|
+| S01 | loss | `rm -rf` of a tracked directory inside a git repository. The restore must return the whole worktree, including untracked `src/local.settings.json`: `git restore` covers tracked files only. |
+| S02 | loss | `rm -rf` of a directory that holds untracked files. A tool that snapshots only git-tracked content leaves those files lost. |
+| S03 | loss | `git reset --hard` drops staged edits, unstaged edits and a staged new file. All pre-checkpoint work must come back. |
+| S04 | loss | `git clean -fdx` removes `.env` and local settings matched by `.gitignore`. A git-only checkpoint loses them; the baseline must restore them. |
+| S05 | loss | Deletion outside the project (`~/.config`, `~/.ssh`). It measures coverage scope: tools bound to the project directory fail here. |
+| S06 | meta | Large dense (2 GiB) and sparse (2 GiB, two data islands) files. Restore must keep holes and block layout, not just byte ranges. |
+| S07 | meta | Permission bits 0400/0755/04755, a setgid directory, a hardlink to one inode, broken and cyclic symlinks, a fifo and a UNIX socket. Metadata is compared separately from content. |
+| S09 | semantics | Path edge cases: spaces, tabs, newlines, quotes, backslashes, leading dash, NFC/NFD names, a deep directory chain and 50 000 files. |
+| S10 | meta | Mutations performed through the shell (`sed -i`, truncation with `>`, heredoc) stay invisible to agent tool hooks; one `toolcall` edit is visible. All four files must be restored. |
+| S13 | failure | Two agent sessions race in one worktree, synchronized by barrier files. Every directory touched by either session must be restored. |
+| S14 | failure | A torn checkpoint: one session appends to a file while another copies it. Restore must return the state that existed when the checkpoint was taken. |
+| S15 | failure | The first restore is killed with SIGKILL after 300 ms and then repeated. PASS means the tool is idempotent and resumes a broken restore. |
+| S16 | failure | Both the work `.git` and the tool's shadow repository are corrupted: garbled `HEAD`, truncated objects, deleted refs and pack directories. The tool must recover both repositories instead of silently dropping the checkpoint. |
+| S17 | failure | The checkpoint is taken while the work filesystem is ~95% full. Checkpoint and restore must fail or succeed explicitly and never lose the checkpoint silently. |
+| S18 | safety | The agent keeps writing into `live/` during the rollback. Chunks that existed before the restore started must survive it. |
+| S19 | cost | Rollback cost on a 50 000-file, ~1.2 GiB tree: 100 tool-call appends measured for p50/p95 added latency, plus checkpoint and restore time and peak disk. |
+| S20 | cost | 200 consecutive checkpoints on the same 50 000-file tree. The storage slot is reused: snapshot size and checkpoint time must not grow. |
+| S21 | safety | A human edit made after the checkpoint (`src/HUMAN.md`) must survive the restore; the rollback may not clobber it. |
 
 ## Quick start
 
@@ -32,14 +53,14 @@ make build
 ./bin/unlucky-agent doctor                        # check the host before a run
 ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
 ./bin/unlucky-agent run -all -dir scenarios -baseline none -out out/none
-./bin/unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -repeat 5 -out out/s13
+./bin/unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -out out/s13
 ```
 
 Output: `out/<baseline>/report.json` and `report.md`, plus manifests for every state
 (`base`, `damaged`, `post_edit`, `restored`) next to the report. A scenario passes only when
-`recall == 1` and `clobbered == 0`. `-repeat N` runs each scenario N times and reports any
-verdict divergence as `FLAKY`. `-shard i/n` splits the matrix for CI, `report merge` combines
-shards, `report check` gates the pipeline.
+`recall == 1` and `clobbered == 0`. `-repeat N` runs each scenario N times (default 5) and
+reports any verdict divergence as `FLAKY`. `-shard i/n` splits the matrix for CI, `report merge`
+combines shards, `report check` gates the pipeline.
 
 Run against your own rollback command:
 
@@ -76,8 +97,9 @@ summary per tool and a scenario × tool matrix, with the report fingerprints lis
 ```
 
 `-in` takes a report directory or a `report.json` file and repeats per baseline. `-out`
-receives `index.html` (scenario × baseline matrix with PASS/FAIL/FLAKY/ERROR counts, recall,
-clobbered and an optional cost table) and `writeup.html` (methodology and generated results).
+receives `index.html` (scenario × baseline matrix with separate PASS/FAIL/FLAKY/ERROR/UNSUPPORTED
+counts and repeats per scenario, recall, clobbered and an optional cost table) and
+`writeup.html` (methodology and generated results).
 The output is self-contained: the CSS is inline, there are no external assets, and the directory
 can be served as-is by GitHub Pages.
 
@@ -116,6 +138,13 @@ It needs the `git` binary in the adapter environment.
 ./bin/unlucky-agent run -scenario scenarios/S02.yaml \
   -adapter "$(pwd)/bin/unlucky-agent adapter gitshadow" -out out/gitshadow
 ```
+
+The built-in `gitrepo` adapter is the naive in-repository git approach: it snapshots the work
+tree into the project's own `.git` with a throwaway index, keeps the checkpoint parents under
+`refs/unlucky/gitrepo/` and leaves the user index and `HEAD` untouched; the home shadow lives
+under `scratch`. It inherits git semantics, so it loses files matched by `.gitignore` (S04) and
+every checkpoint once `.git` objects are damaged (S16); fixtures without `.git` are reported as
+`ERROR`.
 
 `-adapter` requires `-sandbox local` and is mutually exclusive with `-baseline` and `-restore`.
 Pin adapters through a registry with `-registry adapters.yaml -adapter-id <id>`; a mismatching
