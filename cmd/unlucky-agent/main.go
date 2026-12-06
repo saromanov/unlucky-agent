@@ -187,6 +187,10 @@ func cmdAdapterDirsnapshot() error {
 	return adapter.ServeDirsnapshot(os.Stdin, os.Stdout)
 }
 
+func cmdAdapterGitshadow() error {
+	return adapter.ServeGitshadow(os.Stdin, os.Stdout)
+}
+
 func parseShard(spec string) (int, int, error) {
 	if spec == "" {
 		return 0, 0, nil

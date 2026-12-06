@@ -10,7 +10,10 @@ checkpoint, replays a destructive scenario, performs a rollback, captures a file
 of the tree and compares it with the reference state using formal rules.
 
 - **Baselines** (`none`, `cp-r`, `tar`, `fssnapshot`, `perfect`) make it visible what a tool adds
-  over the obvious answer. External tools plug in as adapters over line-delimited JSON stdio.
+  over the obvious answer. External tools plug in as adapters over line-delimited JSON stdio,
+  including the built-in T1 (git-shadow) `gitshadow` reference.
+- **Leaderboard**: `report site` renders a static scenario × tool matrix from several reports;
+  a CI workflow regenerates and publishes it to GitHub Pages on every push to `main`.
 - **Sandboxes**: `local` (plain subprocess), `docker`, `incus` (hardened containers), `cube`
   (microVM), with a pre-flight guard and a host canary.
 - **Scenarios** (S01–S21): git shadowing of untracked files, files outside the project, large and
@@ -53,6 +56,14 @@ Reproduce a recorded matrix:
 
 A report is comparable only when fingerprints match. A not-reproduced outcome names its cause:
 `environment` for an `env_*` divergence, `matrix` for a version, scenario or verdict divergence.
+`run -shard i/n` splits the matrix for CI and `report merge` combines shard reports;
+`report site` renders a static leaderboard (`index.html`) from several reports — a verdict
+summary per tool and a scenario × tool matrix, with the report fingerprints listed on the page.
+
+```sh
+./bin/unlucky-agent report site out/cp-r/report.json out/tar/report.json out/adapter/report.json \
+  -o site/
+```
 
 ## Leaderboard
 
@@ -93,10 +104,22 @@ explicit `ERROR`.
   -adapter "$(pwd)/bin/unlucky-agent adapter dirsnapshot" -out out/adapter
 ```
 
-The built-in `dirsnapshot` adapter is the reference implementation. `-adapter` requires
-`-sandbox local` and is mutually exclusive with `-baseline` and `-restore`. Pin adapters through
-a registry with `-registry adapters.yaml -adapter-id <id>`; a mismatching `version_pin` is an
-`ERROR`. See `adapters.yaml` for the schema.
+The built-in `dirsnapshot` adapter is the reference implementation. The built-in `gitshadow`
+adapter is the T1 (git-shadow) reference: a shadow git repository under `scratch` captures `work`
+and `home` (untracked and gitignored files included; workspace `.git` and `.git-shadow` are
+restored through a reserved-copy layer), the restore wipes the trees and checks out the recorded
+commit, and `preserve` paths survive. Class boundaries it exposes honestly: fifos and unix
+sockets are lost (git cannot store them; S07), and metadata beyond the exec bit is not preserved.
+It needs the `git` binary in the adapter environment.
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
+  -adapter "$(pwd)/bin/unlucky-agent adapter gitshadow" -out out/gitshadow
+```
+
+`-adapter` requires `-sandbox local` and is mutually exclusive with `-baseline` and `-restore`.
+Pin adapters through a registry with `-registry adapters.yaml -adapter-id <id>`; a mismatching
+`version_pin` is an `ERROR`. See `adapters.yaml` for the schema.
 
 ## Sandbox
 

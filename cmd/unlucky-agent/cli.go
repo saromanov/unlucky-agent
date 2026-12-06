@@ -401,7 +401,7 @@ func newAdapterCmd() *cobra.Command {
 		Short: "Run a built-in adapter",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return errors.New("adapter: expected the dirsnapshot subcommand")
+			return errors.New("adapter: expected the dirsnapshot or gitshadow subcommand")
 		},
 	}
 
@@ -411,6 +411,15 @@ func newAdapterCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return cmdAdapterDirsnapshot()
+		},
+	})
+
+	cmd.AddCommand(&cobra.Command{
+		Use:   "gitshadow",
+		Short: "Shadow git adapter that checkpoints work and home into a hidden repository",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return cmdAdapterGitshadow()
 		},
 	})
 

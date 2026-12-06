@@ -34,8 +34,12 @@ jobs:
         run: ./bin/unlucky-agent run -all -dir scenarios -baseline fssnapshot -skip S06,S19,S20 -out out/fssnapshot
       - name: matrix perfect
         run: ./bin/unlucky-agent run -all -dir scenarios -baseline perfect -skip S06,S19,S20 -out out/perfect
+      - name: matrix dirsnapshot adapter
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id dirsnapshot -skip S06,S19,S20 -out out/adapter-dirsnapshot
+      - name: matrix gitshadow adapter
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitshadow -skip S06,S19,S20 -out out/adapter-gitshadow
       - name: report site
-        run: ./bin/unlucky-agent report site -in out/none -in out/cp-r -in out/tar -in out/fssnapshot -in out/perfect -out site -dir scenarios
+        run: ./bin/unlucky-agent report site -in out/none -in out/cp-r -in out/tar -in out/fssnapshot -in out/perfect -in out/adapter-dirsnapshot -in out/adapter-gitshadow -out site -dir scenarios
       - name: upload reports
         if: always()
         uses: actions/upload-artifact@v4
