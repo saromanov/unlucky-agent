@@ -27,6 +27,7 @@ const rootLong = `unlucky-agent is a crash-test bench for rollback tools
   unlucky-agent report render out/report.json [-o report.md]
   unlucky-agent report merge out/shard1/report.json out/shard2/report.json -o out/merged.json
   unlucky-agent report check out/report.json [-fail-on FLAKY,ERROR]
+  unlucky-agent report site -in out/none -in out/cp-r -out site/
   unlucky-agent reproduce out/report.json -dir scenarios -out out/
   unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
   unlucky-agent adapter dirsnapshot
@@ -295,14 +296,14 @@ func newDoctorCmd() *cobra.Command {
 func newReportCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "report",
-		Short: "Render, merge or check reports",
+		Short: "Render, merge, check or publish reports",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return errors.New("report: expected subcommand render, merge or check")
+			return errors.New("report: expected subcommand render, merge, check or site")
 		},
 	}
 
-	cmd.AddCommand(newReportRenderCmd(), newReportMergeCmd(), newReportCheckCmd())
+	cmd.AddCommand(newReportRenderCmd(), newReportMergeCmd(), newReportCheckCmd(), newReportSiteCmd())
 
 	return cmd
 }
@@ -365,6 +366,31 @@ func newReportCheckCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&failOn, "fail-on", "FLAKY,ERROR", "comma-separated verdicts that fail the check")
+
+	return cmd
+}
+
+func newReportSiteCmd() *cobra.Command {
+	var in []string
+
+	var out, dir string
+
+	cmd := &cobra.Command{
+		Use:   "site",
+		Short: "Render the static leaderboard site",
+		Long: `Render a static HTML leaderboard and writeup from several reports.
+
+  unlucky-agent report site -in out/none -in out/cp-r -out site/`,
+		Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return cmdReportSite(in, out, dir)
+		},
+	}
+
+	flags := cmd.Flags()
+	flags.StringArrayVar(&in, "in", nil, "report directory or report.json (repeatable)")
+	flags.StringVar(&out, "out", "site", "output directory")
+	flags.StringVar(&dir, "dir", "scenarios", "scenario directory")
 
 	return cmd
 }

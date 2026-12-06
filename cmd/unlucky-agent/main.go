@@ -932,6 +932,50 @@ func cmdReportCheck(reportPath, failOn string) error {
 	return nil
 }
 
+func cmdReportSite(inputs []string, outDir, dir string) error {
+	if len(inputs) == 0 {
+		return errors.New("report site: no -in given")
+	}
+
+	if outDir == "" {
+		return errors.New("report site: -out is required")
+	}
+
+	reports := make([]*report.Report, 0, len(inputs))
+
+	for _, path := range inputs {
+		rep, err := report.LoadInput(path)
+		if err != nil {
+			return err
+		}
+
+		if rep.Schema != report.Schema {
+			return fmt.Errorf("report site: unsupported report schema %d", rep.Schema)
+		}
+
+		reports = append(reports, rep)
+	}
+
+	list, err := scenario.LoadDir(dir)
+	if err != nil {
+		return fmt.Errorf("report site: %w", err)
+	}
+
+	meta := make(map[string]report.ScenarioInfo, len(list))
+
+	for _, s := range list {
+		meta[s.ID] = report.ScenarioInfo{Title: s.Title, Group: s.Group}
+	}
+
+	if err := report.WriteSite(outDir, reports, meta); err != nil {
+		return err
+	}
+
+	fmt.Printf("site: %s\n", outDir)
+
+	return nil
+}
+
 func markdownPathFor(path string) string {
 	if base, ok := strings.CutSuffix(path, ".json"); ok {
 		return base + ".md"

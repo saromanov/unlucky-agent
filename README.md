@@ -54,6 +54,22 @@ Reproduce a recorded matrix:
 A report is comparable only when fingerprints match. A not-reproduced outcome names its cause:
 `environment` for an `env_*` divergence, `matrix` for a version, scenario or verdict divergence.
 
+## Leaderboard
+
+`report site` renders a static HTML leaderboard from several reports:
+
+```sh
+./bin/unlucky-agent run -all -dir scenarios -baseline none -out out/none
+./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
+./bin/unlucky-agent report site -in out/none -in out/cp-r -out site/
+```
+
+`-in` takes a report directory or a `report.json` file and repeats per baseline. `-out`
+receives `index.html` (scenario × baseline matrix with PASS/FAIL/FLAKY/ERROR counts, recall,
+clobbered and an optional cost table) and `writeup.html` (methodology and generated results).
+The output is self-contained: the CSS is inline, there are no external assets, and the directory
+can be served as-is by GitHub Pages.
+
 ## Testing your own tool (adapters)
 
 An adapter is a separate executable that speaks line-delimited JSON over stdio. The bench writes
