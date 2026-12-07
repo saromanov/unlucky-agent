@@ -17,3 +17,9 @@ adapters:
     args: ["adapter", "gitrepo"]
     version_pin: "1.0.0"
     image_digest: ""
+  - id: cline
+    tier: git-shadow
+    binary: bin/unlucky-agent
+    args: ["adapter", "cline"]
+    version_pin: "1.0.0"
+    image_digest: ""

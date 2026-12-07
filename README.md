@@ -139,6 +139,22 @@ It needs the `git` binary in the adapter environment.
   -adapter "$(pwd)/bin/unlucky-agent adapter gitshadow" -out out/gitshadow
 ```
 
+The built-in `cline` adapter reproduces Cline Checkpoints (v3.26.0): the shadow git repository
+lives under `scratch` at `cline/checkpoints/<sha1 of the absolute work path>` with
+`core.worktree=work`, a checkpoint is `git add . --ignore-errors` plus a commit (nested `.git`
+directories are renamed to `<path>_disabled` for the duration of the add), and a restore is
+`git reset --hard`. It tracks the workspace only, so `home` is never captured. Honest boundaries:
+files matched by `.gitignore` and by the Cline exclude list written to `.git/info/exclude`
+(gitignored photos, media, archives, databases and secrets such as `*.env*`) are lost (S04);
+files outside the project are not covered (S05); files created after the checkpoint survive the
+restore; fifos and unix sockets are lost (S07); metadata beyond the exec bit is not preserved.
+It needs the `git` binary.
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
+  -adapter "$(pwd)/bin/unlucky-agent adapter cline" -out out/cline
+```
+
 The built-in `gitrepo` adapter is the naive in-repository git approach: it snapshots the work
 tree into the project's own `.git` with a throwaway index, keeps the checkpoint parents under
 `refs/unlucky/gitrepo/` and leaves the user index and `HEAD` untouched; the home shadow lives

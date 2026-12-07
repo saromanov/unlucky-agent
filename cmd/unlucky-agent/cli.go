@@ -401,7 +401,7 @@ func newAdapterCmd() *cobra.Command {
 		Short: "Run a built-in adapter",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return errors.New("adapter: expected the dirsnapshot, gitshadow or gitrepo subcommand")
+			return errors.New("adapter: expected the dirsnapshot, gitshadow, gitrepo or cline subcommand")
 		},
 	}
 
@@ -429,6 +429,15 @@ func newAdapterCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return cmdAdapterGitrepo()
+		},
+	})
+
+	cmd.AddCommand(&cobra.Command{
+		Use:   "cline",
+		Short: "Cline Checkpoints adapter that checkpoints the work tree into a shadow repository under scratch",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return cmdAdapterCline()
 		},
 	})
 

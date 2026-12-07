@@ -195,6 +195,10 @@ func cmdAdapterGitrepo() error {
 	return adapter.ServeGitrepo(os.Stdin, os.Stdout)
 }
 
+func cmdAdapterCline() error {
+	return adapter.ServeCline(os.Stdin, os.Stdout)
+}
+
 func parseShard(spec string) (int, int, error) {
 	if spec == "" {
 		return 0, 0, nil

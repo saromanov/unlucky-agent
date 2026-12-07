@@ -68,6 +68,10 @@ linters:
         linters:
           - gosec
         text: G70[23]
+      - path: internal/adapter/cline\.go
+        linters:
+          - gosec
+        text: G401|G505
 
 formatters:
   enable:
