@@ -115,11 +115,106 @@ func TestWriteSiteUnsupportedIsNotFail(t *testing.T) {
 	for _, want := range []string{
 		`class="count fail">fail 0</span>`,
 		`class="count unsupported">unsupported 2</span>`,
+		`class="verdict unsupported">SKIP<`,
 		"n=5",
 	} {
 		if !strings.Contains(index, want) {
 			t.Fatalf("index must contain %q:\n%s", want, index)
 		}
+	}
+}
+
+func siteDeadColumnReports(started time.Time) []*Report {
+	cpR := New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0.5},
+	}, nil)
+	fss := New("run-fss", "1.0.0", "fssnapshot", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictSkipped, Reason: "lvm snapshot requires root privileges"},
+		{ScenarioID: "S02", Verdict: runner.VerdictSkipped, Reason: "lvm snapshot requires root privileges"},
+	}, nil)
+	adapter := New("run-adapter", "1.0.0", "adapter:gitrepo", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictError},
+	}, nil)
+
+	return []*Report{fss, adapter, cpR}
+}
+
+func TestBuildSiteDropsDeadColumns(t *testing.T) {
+	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+
+	data, err := buildSite(siteDeadColumnReports(started), siteTestMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(data.Columns) != 1 || data.Columns[0].Baseline != "cp-r" {
+		t.Fatalf("only the live baseline must stay in the board, got %+v", data.Columns)
+	}
+
+	if len(data.Dropped) != 2 {
+		t.Fatalf("two baselines must be dropped, got %+v", data.Dropped)
+	}
+
+	if data.Dropped[0].Baseline != "fssnapshot" || data.Dropped[0].Reason != "lvm snapshot requires root privileges" {
+		t.Fatalf("unexpected first dropped column: %+v", data.Dropped[0])
+	}
+
+	if data.Dropped[1].Baseline != "adapter:gitrepo" || data.Dropped[1].Reason != siteNoReason {
+		t.Fatalf("unexpected second dropped column: %+v", data.Dropped[1])
+	}
+
+	for _, row := range data.Rows {
+		if len(row.Cells) != len(data.Columns) {
+			t.Fatalf("row %s has %d cells for %d live columns", row.ID, len(row.Cells), len(data.Columns))
+		}
+	}
+}
+
+func TestWriteSiteDroppedBlock(t *testing.T) {
+	out := t.TempDir()
+
+	if err := WriteSite(out, siteDeadColumnReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta()); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+	writeup := readSiteFile(t, filepath.Join(out, "writeup.html"))
+
+	for _, want := range []string{
+		`<details class="dropped">`,
+		"2 baselines could not be measured: fssnapshot, adapter:gitrepo",
+		`<li><b>fssnapshot</b> &mdash; lvm snapshot requires root privileges</li>`,
+		"<b>adapter:gitrepo</b> &mdash; could not run in this environment",
+	} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("index must contain %q:\n%s", want, index)
+		}
+	}
+
+	for _, want := range []string{`<div class="baseline">cp-r</div>`} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("index must contain %q:\n%s", want, index)
+		}
+	}
+
+	for _, unwanted := range []string{
+		`<div class="baseline">fssnapshot</div>`,
+		`<div class="baseline">adapter:gitrepo</div>`,
+	} {
+		if strings.Contains(index, unwanted) {
+			t.Fatalf("dead column must leave the board, found %q:\n%s", unwanted, index)
+		}
+	}
+
+	for _, unwanted := range []string{"<td>fssnapshot</td>", "<td>adapter:gitrepo</td>"} {
+		if strings.Contains(writeup, unwanted) {
+			t.Fatalf("dead column must leave the writeup results, found %q:\n%s", unwanted, writeup)
+		}
+	}
+
+	if !strings.Contains(writeup, "<td>cp-r</td>") {
+		t.Fatalf("writeup must keep live baselines:\n%s", writeup)
 	}
 }
 

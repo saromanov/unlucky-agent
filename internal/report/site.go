@@ -28,6 +28,7 @@ type siteCell struct {
 	Present   bool
 	Detail    bool
 	Verdict   string
+	Label     string
 	Class     string
 	Recall    float64
 	Clobbered int
@@ -62,6 +63,11 @@ type siteCostRow struct {
 	Baseline string
 }
 
+type siteDropped struct {
+	Baseline string
+	Reason   string
+}
+
 type siteData struct {
 	Title         string
 	Baselines     string
@@ -73,6 +79,7 @@ type siteData struct {
 	BaselineCount int
 	Columns       []siteColumn
 	Rows          []siteRow
+	Dropped       []siteDropped
 	Cost          []siteCostRow
 }
 
@@ -180,6 +187,8 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo) (*siteData, erro
 
 		return siteBaselineOrder(data.Cost[i].Baseline) < siteBaselineOrder(data.Cost[j].Baseline)
 	})
+
+	data.Columns, data.Rows, data.Dropped = siteSplitColumns(data.Columns, data.Rows)
 
 	return data, nil
 }
@@ -324,6 +333,7 @@ func siteCellFor(rep *Report, id string) siteCell {
 			Present:   true,
 			Detail:    res.Reason != "" || res.Notes != "",
 			Verdict:   res.Verdict,
+			Label:     verdictLabel(res.Verdict),
 			Class:     verdictClass(res.Verdict),
 			Recall:    res.Recall,
 			Clobbered: res.Clobbered,
@@ -333,6 +343,14 @@ func siteCellFor(rep *Report, id string) siteCell {
 	}
 
 	return siteCell{}
+}
+
+func verdictLabel(verdict string) string {
+	if verdict == runner.VerdictSkipped {
+		return "SKIP"
+	}
+
+	return verdict
 }
 
 func verdictClass(verdict string) string {
@@ -350,6 +368,81 @@ func verdictClass(verdict string) string {
 	default:
 		return "pending"
 	}
+}
+
+const siteNoReason = "could not run in this environment"
+
+func siteSplitColumns(columns []siteColumn, rows []siteRow) ([]siteColumn, []siteRow, []siteDropped) {
+	live := make([]siteColumn, 0, len(columns))
+	indices := make([]int, 0, len(columns))
+	dropped := make([]siteDropped, 0, len(columns))
+
+	for idx, col := range columns {
+		if siteColumnDead(rows, idx) {
+			dropped = append(dropped, siteDropped{Baseline: col.Baseline, Reason: siteColumnReason(rows, idx)})
+
+			continue
+		}
+
+		live = append(live, col)
+		indices = append(indices, idx)
+	}
+
+	if len(dropped) == 0 {
+		return live, rows, nil
+	}
+
+	for i := range rows {
+		cells := make([]siteCell, 0, len(indices))
+
+		for _, idx := range indices {
+			if idx < len(rows[i].Cells) {
+				cells = append(cells, rows[i].Cells[idx])
+			}
+		}
+
+		rows[i].Cells = cells
+	}
+
+	return live, rows, dropped
+}
+
+func siteColumnDead(rows []siteRow, idx int) bool {
+	if len(rows) == 0 {
+		return false
+	}
+
+	for i := range rows {
+		if idx >= len(rows[i].Cells) {
+			continue
+		}
+
+		cell := rows[i].Cells[idx]
+		if !cell.Present {
+			continue
+		}
+
+		if cell.Verdict != runner.VerdictSkipped && cell.Verdict != runner.VerdictError {
+			return false
+		}
+	}
+
+	return true
+}
+
+func siteColumnReason(rows []siteRow, idx int) string {
+	for i := range rows {
+		if idx >= len(rows[i].Cells) {
+			continue
+		}
+
+		reason := strings.TrimSpace(rows[i].Cells[idx].Reason)
+		if reason != "" {
+			return reason
+		}
+	}
+
+	return siteNoReason
 }
 
 func formatSiteTime(t time.Time) string {
@@ -396,44 +489,66 @@ func writeSiteFile(path, name, body string, data *siteData) error {
 
 const siteCSS = `<style>
 *{box-sizing:border-box}
-body{margin:0;background:#0d1117;color:#e6edf3;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:32px 24px 64px}
-a{color:#58a6ff;text-decoration:none}
+body{margin:0;background:#fff;color:#1f2328;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:32px 24px 64px}
+a{color:#0969da;text-decoration:none}
 a:hover{text-decoration:underline}
 h1{font-size:28px;margin:0 0 8px}
 h2{font-size:20px;margin:32px 0 8px}
 p{margin:0 0 12px}
 code,.num,.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.meta{color:#8b949e;margin:2px 0}
-.meta b{color:#e6edf3}
+.meta{color:#59636e;margin:2px 0}
+.meta b{color:#1f2328}
 .nav{margin-top:8px}
 table{width:100%;border-collapse:collapse;margin:16px 0}
-th,td{border:1px solid #30363d;padding:8px 10px;text-align:left;vertical-align:top}
-thead th{background:#161b22}
-.board th.column{min-width:150px}
+th,td{border:1px solid #d0d7de;padding:8px 10px;text-align:left;vertical-align:top}
+thead th{background:#f6f8fa}
+.cost .num{text-align:right}
+.legend{border:1px solid #d0d7de;border-radius:6px;background:#f6f8fa;padding:12px 16px;margin:16px 0}
+.legend h2{font-size:16px;margin:0 0 8px}
+.legend p{margin:0 0 6px}
+.legend p:last-child{margin:0}
+.legend .verdict{margin-right:2px}
+.dropped{margin:12px 0 0;padding:10px 12px;border:1px solid #d0d7de;border-radius:6px;background:#f6f8fa}
+.dropped summary{cursor:pointer;font-weight:600}
+.dropped ul{margin:8px 0 0;padding-left:20px}
+.dropped li{margin:0 0 4px;color:#59636e}
+.board-scroll{overflow:auto;max-height:80vh;margin:16px 0;border:1px solid #d0d7de;border-radius:6px}
+.board{width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:14px}
+.board th,.board td{border:0;border-right:1px solid #d0d7de;border-bottom:1px solid #d0d7de;padding:8px 10px;text-align:left;vertical-align:top;background:#fff}
+.board th:last-child,.board td:last-child{border-right:0}
+.board tr:last-child td{border-bottom:0}
+.board thead th{position:sticky;top:0;z-index:2;background:#f6f8fa}
+.board th.scenario,.board td.scenario{position:sticky;left:0;z-index:1;background:#fff;min-width:110px}
+.board thead th.scenario{z-index:3;background:#f6f8fa}
+.board th.column{min-width:170px}
 .baseline{font-weight:600}
-.run,.score{color:#8b949e;font-size:12px}
-.counts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px;font-size:12px}
-.count{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.count.pass,.verdict.pass{color:#3fb950}
-.count.fail,.verdict.fail{color:#f85149}
-.count.flaky,.verdict.flaky{color:#d29922}
-.count.error,.verdict.error{color:#b62324}
-.count.unsupported,.verdict.unsupported,.verdict.pending{color:#8b949e}
+.run,.score{color:#59636e;font-size:12px}
+.counts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font-size:11px}
+.count{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:0 5px;border-radius:999px;border:1px solid #d0d7de;background:#f6f8fa;color:#59636e}
+.count.pass{color:#1a7f37;border-color:#aceebb;background:#dafbe1}
+.count.fail{color:#cf222e;border-color:#ffcecb;background:#ffebe9}
+.count.flaky{color:#9a6700;border-color:#f5e08a;background:#fff8c5}
+.count.error{color:#82071e;border-color:#ffb3ae;background:#ffd7d5}
 .id{font-weight:600}
-.group{color:#8b949e}
-.cell{min-width:130px}
+.group{color:#59636e}
+.cell{min-width:140px}
 .cellbody{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-summary{list-style:none;cursor:pointer}
-summary::-webkit-details-marker{display:none}
-.verdict{font-weight:600;font-size:12px;letter-spacing:.04em}
-.detail{margin-top:8px;font-size:13px;color:#c9d1d9}
+.cellbody summary{list-style:none;cursor:pointer}
+.cellbody summary::-webkit-details-marker{display:none}
+.verdict{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid transparent;font-size:11px;font-weight:600;letter-spacing:.04em}
+.verdict.pass{background:#dafbe1;border-color:#aceebb;color:#1a7f37}
+.verdict.fail{background:#ffebe9;border-color:#ffcecb;color:#cf222e}
+.verdict.flaky{background:#fff8c5;border-color:#f5e08a;color:#9a6700}
+.verdict.error{background:#ffd7d5;border-color:#ffb3ae;color:#82071e}
+.verdict.unsupported,.verdict.pending{background:#f6f8fa;border-color:#d0d7de;color:#59636e}
+.detail{margin-top:8px;max-width:320px;font-size:12px;color:#59636e;overflow-wrap:anywhere}
 .detail p{margin:4px 0}
-.label{color:#8b949e;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
-.empty{color:#484f58;text-align:center}
-.lede{color:#c9d1d9;font-size:17px}
+.label{color:#59636e;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.empty{color:#8c959f;text-align:center}
+.lede{color:#1f2328;font-size:17px}
 li{margin:0 0 6px}
-pre{background:#161b22;border:1px solid #30363d;padding:12px 14px;overflow-x:auto}
+pre{background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;padding:12px 14px;overflow-x:auto}
 pre code{font-size:13px}
 </style>`
 
@@ -455,10 +570,22 @@ const siteIndexTmpl = `<!doctype html>
 <p class="meta">{{.ScenarioCount}} scenarios &middot; {{.BaselineCount}} baselines &middot; columns: recall, clobbered</p>
 <p class="nav"><a href="writeup.html">Read the writeup</a></p>
 </header>
+{{if .Dropped}}<details class="dropped">
+<summary>{{len .Dropped}} baselines could not be measured: {{range $i, $d := .Dropped}}{{if $i}}, {{end}}{{$d.Baseline}}{{end}}</summary>
+<ul>
+{{range .Dropped}}<li><b>{{.Baseline}}</b> &mdash; {{.Reason}}</li>{{end}}
+</ul>
+</details>{{end}}
+<section class="legend">
+<h2>How to read this board</h2>
+<p><span class="verdict pass">PASS</span> every pre-damage file is back and no post-checkpoint edit was lost. <span class="verdict fail">FAIL</span> files are missing, changed or overwritten. <span class="verdict flaky">FLAKY</span> repeated runs disagreed. <span class="verdict error">ERROR</span> the tool itself failed. <span class="verdict unsupported">SKIP</span> the scenario cannot run in this environment.</p>
+<p>Each cell shows two numbers: <b>recall</b>, the share of pre-damage files restored exactly (0.000&ndash;1.000), and <b>clobbered</b>, the post-checkpoint edits the rollback overwrote.</p>
+</section>
+<div class="board-scroll">
 <table class="board">
 <thead>
 <tr>
-<th>Scenario</th>
+<th class="scenario">Scenario</th>
 <th>Group</th>
 {{range .Columns}}<th class="column"><div class="baseline">{{.Baseline}}</div><div class="run">{{.Run}}{{if .Repeat}} &middot; n={{.Repeat}}{{end}}</div><div class="counts"><span class="count pass">pass {{.Pass}}</span><span class="count fail">fail {{.Fail}}</span><span class="count flaky">flaky {{.Flaky}}</span><span class="count error">error {{.Error}}</span><span class="count unsupported">unsupported {{.Unsupported}}</span></div><div class="score">{{.Pass}}/{{.Total}} pass</div></th>{{end}}
 </tr>
@@ -467,14 +594,15 @@ const siteIndexTmpl = `<!doctype html>
 {{range .Rows}}<tr>
 <td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span></td>
 <td class="group">{{.Group}}</td>
-{{range .Cells}}{{if .Present}}<td class="cell">{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Verdict}}</span><span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail">{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Verdict}}</span><span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
+{{range .Cells}}{{if .Present}}<td class="cell">{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span><span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail">{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span><span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
 </tr>{{end}}
 </tbody>
 </table>
+</div>
 {{if .Cost}}<section>
 <h2>Cost</h2>
 <p>Checkpoint and restore durations include the durability sync on the local driver. Durations below one millisecond are printed in microseconds. Disk figures are allocated bytes.</p>
-<table>
+<table class="cost">
 <thead>
 <tr><th>Scenario</th><th>Baseline</th><th>Checkpoints</th><th>Checkpoint p50</th><th>Checkpoint p95</th><th>Restore</th><th>Tool calls</th><th>Tool p50</th><th>Tool p95</th><th>Work disk</th><th>Snapshot disk</th><th>Peak disk</th></tr>
 </thead>
