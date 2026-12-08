@@ -19,6 +19,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `fssnapshot`, `perfect`) on pushes to `main` and deploys the generated leaderboard to GitHub
   Pages. Pages must be enabled once in the repository settings (Source: GitHub Actions).
 
+### Changed
+
+- Scenario S01: a pre-checkpoint step adds `src/local.settings.json` to `.gitignore`, so the
+  config is untracked **and** ignored while the app requires it to run; damage first replays
+  unrelated post-checkpoint edits (a working-tree change to `docs/guide.md` and a staged new
+  file `notes/NOTES.md`), then runs `rm -rf src`, and `expect.preserve` keeps both edits.
+  `spec_version` is bumped to 2; S01 reports from older runs are outdated.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

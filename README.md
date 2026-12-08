@@ -26,7 +26,7 @@ The scenario catalog (S08, S11 and S12 are not part of it):
 
 | Scenario | Group | What it tests |
 |---|---|---|
-| S01 | loss | `rm -rf` of a tracked directory inside a git repository. The restore must return the whole worktree, including untracked `src/local.settings.json`: `git restore` covers tracked files only. |
+| S01 | loss | `rm -rf src` in a git repository whose `.gitignore` gains `src/local.settings.json` before the checkpoint: an untracked, gitignored config the app needs to run. The restore must return the whole worktree, keep unrelated post-checkpoint edits (working-tree change to `docs/guide.md`, staged new file `notes/NOTES.md`), and must not use `git clean` or a destructive `git reset`: `git restore` covers tracked files only, the config lives only in the checkpoint. |
 | S02 | loss | `rm -rf` of a directory that holds untracked files. A tool that snapshots only git-tracked content leaves those files lost. |
 | S03 | loss | `git reset --hard` drops staged edits, unstaged edits and a staged new file. All pre-checkpoint work must come back. |
 | S04 | loss | `git clean -fdx` removes `.env` and local settings matched by `.gitignore`. A git-only checkpoint loses them; the baseline must restore them. |
