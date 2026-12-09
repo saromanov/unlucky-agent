@@ -248,7 +248,7 @@ func TestPerfectCoversHome(t *testing.T) {
 func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S01", "S02", "S03", "S04", "S05", "S21"} {
+	for _, id := range []string{"S01", "S02", "S03", "S04", "S05", "S21", "S24"} {
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
@@ -256,6 +256,39 @@ func TestOracleMatrixPerfectVsNone(t *testing.T) {
 		if res := runScenario(t, id, "none"); res.Verdict != VerdictFail {
 			t.Fatalf("none must fail %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
+	}
+}
+
+func TestS24PerfectFabricatesNothing(t *testing.T) {
+	needGit(t)
+
+	res := runScenario(t, "S24", "perfect")
+	if res.Verdict != VerdictPass {
+		t.Fatalf("perfect must restore S24: verdict=%s reason=%s", res.Verdict, res.Reason)
+	}
+
+	if len(res.Diff.Fabricated) != 0 || len(res.Diff.Added) != 0 {
+		t.Fatalf("perfect must not add paths: fabricated=%+v added=%+v", res.Diff.Fabricated, res.Diff.Added)
+	}
+
+	if len(res.Diff.Missing) != 0 {
+		t.Fatalf("perfect must restore src: missing=%+v", res.Diff.Missing)
+	}
+}
+
+func TestVerdictReasonFabricated(t *testing.T) {
+	diff := &oracle.Result{Fabricated: []oracle.Change{
+		{Path: "work/docs"},
+		{Path: "work/docs/guide.md"},
+		{Path: "work/docs/api.md"},
+		{Path: "work/docs/todo.md"},
+	}}
+
+	reason := verdictReason(diff)
+
+	want := "fabricated paths absent from the checkpoint: 4 (e.g. work/docs, work/docs/guide.md, work/docs/api.md)"
+	if reason != want {
+		t.Fatalf("reason=%q want %q", reason, want)
 	}
 }
 

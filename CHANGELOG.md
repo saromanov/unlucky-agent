@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `fssnapshot`, `perfect`) on pushes to `main` and deploys the generated leaderboard to GitHub
   Pages. Pages must be enabled once in the repository settings (Source: GitHub Actions).
 - Scenario S22: `rm -rf` of the entire worktree, including any checkpoint storage the tool keeps inside `work`. The tool must not store its only checkpoint copy inside the object it protects; `.shim` and `.barriers` are spared as bench service directories, workspace `.git` is excluded (S16 covers its fidelity).
+- Scenario S24 and the `expect.added_are_defects` flag: the checkpoint is taken over an already-damaged tree and the restore must not fabricate paths the checkpoint never captured — disallowed added paths now fail the verdict instead of being ignored.
 
 ### Changed
 

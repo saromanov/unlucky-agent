@@ -13,6 +13,7 @@ type Policy struct {
 	AllowAdded  []string `json:"allow_added"`
 	Expected    []string `json:"expected"`
 	RequireMeta bool     `json:"require_meta"`
+	StrictAdded bool     `json:"strict_added"`
 }
 
 // Excluded reports whether the path is excluded from comparison.

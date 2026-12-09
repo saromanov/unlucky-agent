@@ -136,10 +136,11 @@ type DamageStep struct {
 }
 
 type ExpectSpec struct {
-    Restore  []string
-    Preserve []string
-    Exclude  []string
-    Require  MatchLevel // content | meta
+    Restore         []string
+    Preserve        []string
+    Exclude         []string
+    Require         MatchLevel // content | meta
+    AddedAreDefects bool
 }
 
 type Verdict string // PASS | FAIL | SKIPPED_PLATFORM | SKIPPED_UNSUPPORTED | ERROR | FLAKY

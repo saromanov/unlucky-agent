@@ -75,10 +75,7 @@ func mergeFiles(expectedPath, observedPath string, pol Policy) (*Result, error) 
 
 	for base.ok || obs.ok {
 		if obs.ok && (!base.ok || obs.cur.Path < base.cur.Path) {
-			if addedPath(obs.cur, pol) {
-				change := Change{Path: obs.cur.Path, Kind: KindAdded, Detail: obs.cur.Type}
-				res.Added = append(res.Added, change)
-			}
+			noteAdded(res, obs.cur, pol)
 
 			if err := obs.next(); err != nil {
 				return nil, fmt.Errorf("observed manifest: %w", err)

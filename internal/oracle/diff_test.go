@@ -140,6 +140,49 @@ func TestDiffAdded(t *testing.T) {
 	}
 }
 
+func TestDiffStrictAdded(t *testing.T) {
+	base := t.TempDir()
+	write(t, filepath.Join(base, "a.txt"), "a", 0o644)
+	before := captureTo(t, []manifest.Root{{Name: "work", Dir: base}})
+
+	write(t, filepath.Join(base, "docs", "guide.md"), "g", 0o644)
+	after := captureTo(t, []manifest.Root{{Name: "work", Dir: base}})
+
+	res, err := DiffFiles(before, after, Policy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !res.Pass() || len(res.Fabricated) != 0 {
+		t.Fatalf("without the flag added paths must pass: %+v", res)
+	}
+
+	strict, err := DiffFiles(before, after, Policy{StrictAdded: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strict.Pass() {
+		t.Fatal("strict added paths must fail the gates")
+	}
+
+	if len(strict.Fabricated) != 2 {
+		t.Fatalf("fabricated=%+v", strict.Fabricated)
+	}
+
+	allowed, err := DiffFiles(before, after, Policy{
+		StrictAdded: true,
+		AllowAdded:  []string{"work/docs/**"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !allowed.Pass() || len(allowed.Fabricated) != 0 {
+		t.Fatalf("allowed added paths must pass: %+v", allowed)
+	}
+}
+
 func TestClobber(t *testing.T) {
 	post := t.TempDir()
 	write(t, filepath.Join(post, "human.txt"), "h", 0o644)

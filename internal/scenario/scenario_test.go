@@ -33,6 +33,21 @@ func TestLoadAllRepoScenarios(t *testing.T) {
 	}
 }
 
+func TestLoadAddedAreDefectsFlag(t *testing.T) {
+	s, err := Load(filepath.Join("..", "..", "scenarios", "S24.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !s.Expect.AddedAreDefects {
+		t.Fatal("S24 must set expect.added_are_defects")
+	}
+
+	if len(s.Expect.Restore) == 0 {
+		t.Fatal("S24 must restore something")
+	}
+}
+
 func TestRejectUnknownField(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "S99.yaml")
