@@ -101,6 +101,8 @@ summary per tool and a scenario × tool matrix, with the report fingerprints lis
 receives `index.html` (scenario × baseline matrix with separate PASS/FAIL/FLAKY/ERROR/UNSUPPORTED
 counts and repeats per scenario, recall, clobbered and an optional cost table) and
 `writeup.html` (methodology and generated results).
+Error and skip cells are unmeasured: they have a muted style, show their reason and stay out of
+the pass denominators. The page states the measured thesis and links reproduce and the issue form.
 The output is self-contained: the CSS is inline, there are no external assets, and the directory
 can be served as-is by GitHub Pages.
 

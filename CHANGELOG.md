@@ -22,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Leaderboard: error/skip cells are rendered as unmeasured and excluded from pass denominators;
+  results that claimed success but mismatched are flagged; the index page states the thesis and
+  links reproduce/issue.
 - Scenario S01: a pre-checkpoint step adds `src/local.settings.json` to `.gitignore`, so the
   config is untracked **and** ignored while the app requires it to run; damage first replays
   unrelated post-checkpoint edits (a working-tree change to `docs/guide.md` and a staged new

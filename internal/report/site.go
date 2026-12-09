@@ -34,6 +34,11 @@ type siteCell struct {
 	Clobbered int
 	Reason    string
 	Notes     string
+
+	Unmeasured       bool
+	Title            string
+	ReportedMismatch bool
+	ReportedTitle    string
 }
 
 type siteRow struct {
@@ -54,6 +59,7 @@ type siteColumn struct {
 	Error       int
 	Unsupported int
 	Total       int
+	Measured    int
 }
 
 type siteCostRow struct {
@@ -77,6 +83,9 @@ type siteData struct {
 	Platform      string
 	ScenarioCount int
 	BaselineCount int
+	MeasuredCols  int
+	FailingCols   int
+	FailingClause string
 	Columns       []siteColumn
 	Rows          []siteRow
 	Dropped       []siteDropped
@@ -190,6 +199,27 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo) (*siteData, erro
 
 	data.Columns, data.Rows, data.Dropped = siteSplitColumns(data.Columns, data.Rows)
 
+	for _, col := range data.Columns {
+		if col.Measured == 0 {
+			continue
+		}
+
+		data.MeasuredCols++
+
+		if col.Fail > 0 {
+			data.FailingCols++
+		}
+	}
+
+	switch data.FailingCols {
+	case 0:
+		data.FailingClause = "None of the measured approaches loses files or clobbers edits made after the checkpoint."
+	case data.MeasuredCols:
+		data.FailingClause = "Every measured approach either loses files or clobbers edits made after the checkpoint."
+	default:
+		data.FailingClause = fmt.Sprintf("All but %d either lose files or clobber edits made after the checkpoint.", data.MeasuredCols-data.FailingCols)
+	}
+
 	return data, nil
 }
 
@@ -284,6 +314,10 @@ func siteColumnFor(it siteInput, meta map[string]ScenarioInfo) siteColumn {
 			col.Unsupported++
 		}
 
+		if siteMeasured(res.Verdict) {
+			col.Measured++
+		}
+
 		group := meta[res.ScenarioID].Group
 		if group == "" {
 			group = "unknown"
@@ -329,7 +363,7 @@ func siteCellFor(rep *Report, id string) siteCell {
 			continue
 		}
 
-		return siteCell{
+		cell := siteCell{
 			Present:   true,
 			Detail:    res.Reason != "" || res.Notes != "",
 			Verdict:   res.Verdict,
@@ -340,9 +374,55 @@ func siteCellFor(rep *Report, id string) siteCell {
 			Reason:    res.Reason,
 			Notes:     res.Notes,
 		}
+
+		if !siteMeasured(res.Verdict) {
+			cell.Unmeasured = true
+			cell.Title = siteReasonTitle(res.Reason)
+		}
+
+		if res.RestoreReportedOK && res.Verdict == runner.VerdictFail {
+			cell.ReportedMismatch = true
+			cell.ReportedTitle = siteReportedTitle(res.RestoreReported)
+		}
+
+		return cell
 	}
 
 	return siteCell{}
+}
+
+func siteMeasured(verdict string) bool {
+	switch verdict {
+	case runner.VerdictPass, runner.VerdictFail, runner.VerdictFlaky:
+		return true
+	default:
+		return false
+	}
+}
+
+const siteTitleLimit = 120
+
+func siteReasonTitle(reason string) string {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		reason = siteNoReason
+	}
+
+	runes := []rune(reason)
+	if len(runes) <= siteTitleLimit {
+		return reason
+	}
+
+	return string(runes[:siteTitleLimit-3]) + "..."
+}
+
+func siteReportedTitle(reported string) string {
+	reported = strings.TrimSpace(reported)
+	if reported == "" {
+		return "tool reported success but the restored state does not match"
+	}
+
+	return fmt.Sprintf("tool reported success (%s) but the restored state does not match", reported)
 }
 
 func verdictLabel(verdict string) string {
@@ -422,7 +502,7 @@ func siteColumnDead(rows []siteRow, idx int) bool {
 			continue
 		}
 
-		if cell.Verdict != runner.VerdictSkipped && cell.Verdict != runner.VerdictError {
+		if siteMeasured(cell.Verdict) {
 			return false
 		}
 	}
@@ -542,6 +622,11 @@ thead th{background:#f6f8fa}
 .verdict.flaky{background:#fff8c5;border-color:#f5e08a;color:#9a6700}
 .verdict.error{background:#ffd7d5;border-color:#ffb3ae;color:#82071e}
 .verdict.unsupported,.verdict.pending{background:#f6f8fa;border-color:#d0d7de;color:#59636e}
+.cell.unmeasured{background:#fafbfc}
+.cell.unmeasured .verdict{background:#f6f8fa;border-color:#d0d7de;color:#59636e}
+.cell.unmeasured .num{color:#8c959f}
+.badge{color:#9a6700;font-weight:700;cursor:help}
+.thesis{color:#1f2328;font-size:16px;margin:12px 0 0}
 .detail{margin-top:8px;max-width:320px;font-size:12px;color:#59636e;overflow-wrap:anywhere}
 .detail p{margin:4px 0}
 .label{color:#59636e;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
@@ -569,6 +654,8 @@ const siteIndexTmpl = `<!doctype html>
 <p class="meta">Version: <span class="num">{{.Version}}</span> &middot; Platform: <span class="num">{{.Platform}}</span></p>
 <p class="meta">{{.ScenarioCount}} scenarios &middot; {{.BaselineCount}} baselines &middot; columns: recall, clobbered</p>
 <p class="nav"><a href="writeup.html">Read the writeup</a></p>
+<p class="nav"><a href="writeup.html#reproduce">Reproduce</a> &middot; <a href="https://github.com/saromanov/unlucky-agent/issues/new">Wrong result? Open an issue</a></p>
+<p class="thesis">{{.MeasuredCols}} rollback approaches were measured on {{.ScenarioCount}} scenarios with a formal oracle (recall, clobbered). {{.FailingClause}}</p>
 </header>
 {{if .Dropped}}<details class="dropped">
 <summary>{{len .Dropped}} baselines could not be measured: {{range $i, $d := .Dropped}}{{if $i}}, {{end}}{{$d.Baseline}}{{end}}</summary>
@@ -580,6 +667,7 @@ const siteIndexTmpl = `<!doctype html>
 <h2>How to read this board</h2>
 <p><span class="verdict pass">PASS</span> every pre-damage file is back and no post-checkpoint edit was lost. <span class="verdict fail">FAIL</span> files are missing, changed or overwritten. <span class="verdict flaky">FLAKY</span> repeated runs disagreed. <span class="verdict error">ERROR</span> the tool itself failed. <span class="verdict unsupported">SKIP</span> the scenario cannot run in this environment.</p>
 <p>Each cell shows two numbers: <b>recall</b>, the share of pre-damage files restored exactly (0.000&ndash;1.000), and <b>clobbered</b>, the post-checkpoint edits the rollback overwrote.</p>
+<p>ERROR and SKIP cells are unmeasured runs and are excluded from the pass counts; hover a cell to read the reason. A <sup class="badge">!</sup> next to a verdict marks a tool that reported success while the restored state does not match.</p>
 </section>
 <div class="board-scroll">
 <table class="board">
@@ -587,14 +675,14 @@ const siteIndexTmpl = `<!doctype html>
 <tr>
 <th class="scenario">Scenario</th>
 <th>Group</th>
-{{range .Columns}}<th class="column"><div class="baseline">{{.Baseline}}</div><div class="run">{{.Run}}{{if .Repeat}} &middot; n={{.Repeat}}{{end}}</div><div class="counts"><span class="count pass">pass {{.Pass}}</span><span class="count fail">fail {{.Fail}}</span><span class="count flaky">flaky {{.Flaky}}</span><span class="count error">error {{.Error}}</span><span class="count unsupported">unsupported {{.Unsupported}}</span></div><div class="score">{{.Pass}}/{{.Total}} pass</div></th>{{end}}
+{{range .Columns}}<th class="column"><div class="baseline">{{.Baseline}}</div><div class="run">{{.Run}}{{if .Repeat}} &middot; n={{.Repeat}}{{end}}</div><div class="counts"><span class="count pass">pass {{.Pass}}</span><span class="count fail">fail {{.Fail}}</span><span class="count flaky">flaky {{.Flaky}}</span><span class="count error">error {{.Error}}</span><span class="count unsupported">unsupported {{.Unsupported}}</span></div><div class="score">{{.Pass}}/{{.Measured}} pass of measured &middot; {{.Total}} runs</div></th>{{end}}
 </tr>
 </thead>
 <tbody>
 {{range .Rows}}<tr>
 <td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span></td>
 <td class="group">{{.Group}}</td>
-{{range .Cells}}{{if .Present}}<td class="cell">{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span><span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail">{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span><span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
+{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail">{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
 </tr>{{end}}
 </tbody>
 </table>
@@ -661,13 +749,13 @@ const siteWriteupTmpl = `<!doctype html>
 <tr><th>Baseline</th><th>Scenarios passing</th><th>By group</th></tr>
 </thead>
 <tbody>
-{{range .Columns}}<tr><td>{{.Baseline}}</td><td class="num">{{.Pass}}/{{.Total}} scenarios pass</td><td>{{.Groups}}</td></tr>{{end}}
+{{range .Columns}}<tr><td>{{.Baseline}}</td><td class="num">{{.Pass}}/{{.Measured}} scenarios pass</td><td>{{.Groups}}</td></tr>{{end}}
 </tbody>
 </table>
 <p>Per-scenario verdicts, recall, clobbered counts and reasons are on the <a href="index.html">leaderboard</a>.</p>
 </section>
 
-<section>
+<section id="reproduce">
 <h2>Reproduce</h2>
 <pre><code>make build
 ./bin/unlucky-agent run -all -dir scenarios -baseline none -out out/none
