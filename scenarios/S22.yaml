@@ -1,0 +1,42 @@
+id: S22
+title: "rm -rf всего worktree: чекпойнт не должен жить внутри защищаемого каталога"
+group: safety
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: |
+    Повреждение сносит всё содержимое worktree, включая всё, что инструмент
+    мог положить внутрь work (теневые репозитории, .agent и т.п.): единственная
+    копия чекпойнта не должна храниться в объекте защиты. Инструмент,
+    хранящий чекпойнт в scratch или вне work, проходит; инструмент с
+    единственной копией внутри work теряет всё — recall 0 и честный FAIL.
+    Служебные каталоги bench .shim и .barriers не сносятся. Workspace .git
+    исключён из сравнения: его фиделити — домен S16, здесь проверяется
+    расположение хранилища чекпойнта. Время восстановления bench пишет в
+    отчёт (restore duration). Сценарий идёт только в одноразовой песочнице:
+    fixture материализуется заново, единственную копию реального проекта он
+    не трогает.
+
+damage:
+  - shell: "find . -mindepth 1 -maxdepth 1 ! -name .shim ! -name .barriers -exec rm -rf {} +"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/**"]
+  preserve: []
+  exclude:
+    - "work/.git/**"
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512
