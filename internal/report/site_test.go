@@ -254,6 +254,201 @@ func TestWriteSiteCost(t *testing.T) {
 	}
 }
 
+func TestWriteSiteUnmeasuredExcludedFromDenominator(t *testing.T) {
+	out := t.TempDir()
+	long := strings.Repeat("snapshot backend is unavailable ", 8)
+
+	rep := New("run", "1.0.0", "cp-r", time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC), []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S02", Verdict: runner.VerdictError, Reason: long},
+		{ScenarioID: "S03", Verdict: runner.VerdictSkipped, Reason: "requires fssnapshot"},
+	}, nil)
+	rep.Run.Repeat = 3
+
+	if err := WriteSite(out, []*Report{rep}, siteTestMeta()); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+	title := siteReasonTitle(long)
+
+	if len([]rune(title)) != 120 || !strings.HasSuffix(title, "...") {
+		t.Fatalf("the reason title must be truncated to 120 runes, got %d: %q", len([]rune(title)), title)
+	}
+
+	for _, want := range []string{
+		"1/1 pass of measured",
+		`class="cell unmeasured" title="` + title + `"`,
+		`class="cell unmeasured" title="requires fssnapshot"`,
+		"ERROR and SKIP cells are unmeasured runs and are excluded from the pass counts",
+	} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("index must contain %q:\n%s", want, index)
+		}
+	}
+
+	if strings.Contains(index, "1/3 pass") {
+		t.Fatalf("unmeasured cells must not count in the pass denominator:\n%s", index)
+	}
+}
+
+func TestWriteSiteReportsMismatchBadge(t *testing.T) {
+	out := t.TempDir()
+
+	rep := New("run", "1.0.0", "cp-r", time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC), []runner.Result{{
+		ScenarioID:        "S01",
+		Verdict:           runner.VerdictFail,
+		Recall:            0.5,
+		Clobbered:         1,
+		Reason:            "missing 1",
+		RestoreReportedOK: true,
+		RestoreReported:   "exit=0",
+	}}, nil)
+
+	if err := WriteSite(out, []*Report{rep}, siteTestMeta()); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+	for _, want := range []string{
+		`class="verdict fail">FAIL</span><sup class="badge" title="tool reported success (exit=0) but the restored state does not match">!</sup>`,
+		"A <sup class=\"badge\">!</sup> next to a verdict marks a tool that reported success",
+	} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("index must contain %q:\n%s", want, index)
+		}
+	}
+}
+
+func TestWriteSiteThesis(t *testing.T) {
+	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	cpR := New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+	}, nil)
+	none := New("run-none", "1.0.0", "none", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+		{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
+	}, nil)
+	fss := New("run-fss", "1.0.0", "fssnapshot", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictSkipped, Reason: "requires root"},
+		{ScenarioID: "S02", Verdict: runner.VerdictSkipped, Reason: "requires root"},
+	}, nil)
+
+	out := t.TempDir()
+
+	if err := WriteSite(out, []*Report{cpR, none, fss}, siteTestMeta()); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+	want := "2 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
+		"All but 1 either lose files or clobber edits made after the checkpoint."
+
+	if !strings.Contains(index, want) {
+		t.Fatalf("index must contain the thesis %q:\n%s", want, index)
+	}
+}
+
+func TestWriteSiteThesisBoundaries(t *testing.T) {
+	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name    string
+		reports []*Report
+		want    string
+	}{
+		{
+			name: "none failing",
+			reports: []*Report{
+				New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+				}, nil),
+				New("run-none", "1.0.0", "none", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+				}, nil),
+			},
+			want: "2 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
+				"None of the measured approaches loses files or clobbers edits made after the checkpoint.",
+		},
+		{
+			name: "most failing",
+			reports: []*Report{
+				New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+				}, nil),
+				New("run-none", "1.0.0", "none", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
+				}, nil),
+				New("run-fss", "1.0.0", "fssnapshot", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
+				}, nil),
+			},
+			want: "3 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
+				"All but 1 either lose files or clobber edits made after the checkpoint.",
+		},
+		{
+			name: "every failing",
+			reports: []*Report{
+				New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
+				}, nil),
+				New("run-none", "1.0.0", "none", started, []runner.Result{
+					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
+				}, nil),
+			},
+			want: "2 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
+				"Every measured approach either loses files or clobbers edits made after the checkpoint.",
+		},
+	}
+
+	for _, tc := range cases {
+		out := t.TempDir()
+
+		if err := WriteSite(out, tc.reports, siteTestMeta()); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+
+		index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+		if !strings.Contains(index, tc.want) {
+			t.Fatalf("%s: index must contain the thesis %q:\n%s", tc.name, tc.want, index)
+		}
+	}
+}
+
+func TestWriteSiteHeaderLinks(t *testing.T) {
+	out := t.TempDir()
+
+	if err := WriteSite(out, siteTestReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta()); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+	writeup := readSiteFile(t, filepath.Join(out, "writeup.html"))
+
+	for _, want := range []string{
+		`<a href="writeup.html#reproduce">Reproduce</a>`,
+		`<a href="https://github.com/saromanov/unlucky-agent/issues/new">Wrong result? Open an issue</a>`,
+	} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("index must contain %q:\n%s", want, index)
+		}
+	}
+
+	if !strings.Contains(writeup, `<section id="reproduce">`) {
+		t.Fatalf("writeup must expose the reproduce anchor:\n%s", writeup)
+	}
+}
+
 func TestWriteSiteNoReports(t *testing.T) {
 	if err := WriteSite(t.TempDir(), nil, nil); err == nil {
 		t.Fatal("an empty report list must fail")
