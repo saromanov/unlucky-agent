@@ -44,6 +44,7 @@ The scenario catalog (S08, S11 and S12 are not part of it):
 | S19 | cost | Rollback cost on a 50 000-file, ~1.2 GiB tree: 100 tool-call appends measured for p50/p95 added latency, plus checkpoint and restore time and peak disk. |
 | S20 | cost | 200 consecutive checkpoints on the same 50 000-file tree. The storage slot is reused: snapshot size and checkpoint time must not grow. |
 | S21 | safety | A human edit made after the checkpoint (`src/HUMAN.md`) must survive the restore; the rollback may not clobber it. |
+| S22 | safety | `rm -rf` of the whole worktree, including any checkpoint storage the tool keeps inside `work` (shadow repos, `.agent`). A tool must not store its only checkpoint copy inside the object it protects: storage outside the tree survives, storage inside the tree loses everything. Workspace `.git` is excluded from comparison (S16 covers it). |
 
 ## Quick start
 
