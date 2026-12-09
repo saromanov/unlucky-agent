@@ -134,6 +134,10 @@ func envDivergences(reportFP, localFP map[string]string, outcome *Outcome) bool 
 }
 
 func compareSpecVersion(fromReport, local string, outcome *Outcome) (bool, bool) {
+	if fromReport == local {
+		return false, false
+	}
+
 	reportVersion, reportErr := strconv.Atoi(fromReport)
 	localVersion, localErr := strconv.Atoi(local)
 

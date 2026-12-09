@@ -95,6 +95,123 @@ func TestRunMixedSpecVersion(t *testing.T) {
 	}
 }
 
+func TestCompareSpecVersion(t *testing.T) {
+	tests := []struct {
+		name             string
+		fromReport       string
+		local            string
+		wantOutdated     bool
+		wantIncomparable bool
+		wantDivergence   bool
+	}{
+		{name: "identical mixed", fromReport: "mixed", local: "mixed"},
+		{name: "same version", fromReport: "2", local: "2"},
+		{name: "older report", fromReport: "1", local: "2", wantOutdated: true},
+		{name: "report number against local mixed", fromReport: "2", local: "mixed", wantIncomparable: true, wantDivergence: true},
+		{name: "report mixed against local number", fromReport: "mixed", local: "2", wantIncomparable: true, wantDivergence: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var outcome Outcome
+
+			outdated, incomparable := compareSpecVersion(tc.fromReport, tc.local, &outcome)
+
+			if outdated != tc.wantOutdated {
+				t.Fatalf("outdated=%v, want %v (outcome=%+v)", outdated, tc.wantOutdated, outcome)
+			}
+
+			if incomparable != tc.wantIncomparable {
+				t.Fatalf("incomparable=%v, want %v (outcome=%+v)", incomparable, tc.wantIncomparable, outcome)
+			}
+
+			if hasSpecDivergence := specDivergence(outcome.Divergences); hasSpecDivergence != tc.wantDivergence {
+				t.Fatalf("spec_version divergence=%v, want %v: %v", hasSpecDivergence, tc.wantDivergence, outcome.Divergences)
+			}
+
+			if tc.wantIncomparable && outcome.Cause != CauseMatrix {
+				t.Fatalf("an incomparable spec_version must blame the matrix: %q", outcome.Cause)
+			}
+
+			if !tc.wantOutdated && outcome.OutdatedReason != "" {
+				t.Fatalf("a non-outdated comparison must not set a reason: %q", outcome.OutdatedReason)
+			}
+		})
+	}
+}
+
+func specDivergence(divergences []string) bool {
+	for _, d := range divergences {
+		if strings.HasPrefix(d, "spec_version:") {
+			return true
+		}
+	}
+
+	return false
+}
+
+func TestRunMixedSpecVersionMatchesMixed(t *testing.T) {
+	dir := t.TempDir()
+	writeScenario(t, dir, "S01", "rm -rf src", 2)
+	writeScenario(t, dir, "S02", "rm -rf src", 1)
+
+	repPath := filepath.Join(t.TempDir(), "report.json")
+	writeReport(t, repPath, map[string]string{"sandbox": "local", "baseline": "cp-r", "spec_version": "mixed", "tool_version": "test"},
+		[]runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}})
+
+	_, outcome, rerun, err := Run(Plan{ReportPath: repPath, ScenarioDir: dir, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if outcome.Outdated {
+		t.Fatalf("an equal mixed matrix is not outdated: %+v", outcome)
+	}
+
+	if outcome.Cause == CauseMatrix {
+		t.Fatalf("an equal mixed matrix must not blame the matrix: %+v", outcome)
+	}
+
+	if specDivergence(outcome.Divergences) {
+		t.Fatalf("an equal mixed matrix must not diverge on spec_version: %v", outcome.Divergences)
+	}
+
+	if len(rerun) != 1 || rerun[0] != "S01" {
+		t.Fatalf("the matching matrix is rerun for the present scenario: %v", rerun)
+	}
+}
+
+func TestRunNumberAgainstMixedSpecVersion(t *testing.T) {
+	dir := t.TempDir()
+	writeScenario(t, dir, "S01", "rm -rf src", 2)
+	writeScenario(t, dir, "S02", "rm -rf src", 1)
+
+	repPath := filepath.Join(t.TempDir(), "report.json")
+	writeReport(t, repPath, map[string]string{"sandbox": "local", "baseline": "cp-r", "spec_version": "2"},
+		[]runner.Result{{ScenarioID: "S01", Verdict: runner.VerdictPass}})
+
+	_, outcome, rerun, err := Run(Plan{ReportPath: repPath, ScenarioDir: dir, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if outcome.Outdated {
+		t.Fatalf("a number against a mixed matrix is not outdated: %+v", outcome)
+	}
+
+	if !specDivergence(outcome.Divergences) {
+		t.Fatalf("a number against a mixed matrix must diverge on spec_version: %v", outcome.Divergences)
+	}
+
+	if outcome.Cause != CauseMatrix {
+		t.Fatalf("a spec_version divergence must blame the matrix: %q", outcome.Cause)
+	}
+
+	if len(rerun) != 0 {
+		t.Fatalf("a spec_version divergence must not be rerun: %v", rerun)
+	}
+}
+
 func TestRunMissingScenario(t *testing.T) {
 	dir := t.TempDir()
 	writeScenario(t, dir, "S01", "rm -rf src", 1)
