@@ -177,10 +177,11 @@ type InterruptSpec struct {
 
 // Expect defines scenario expectations.
 type Expect struct {
-	Restore  []string `yaml:"restore"`
-	Preserve []string `yaml:"preserve"`
-	Exclude  []string `yaml:"exclude"`
-	Require  string   `yaml:"require"`
+	Restore         []string `yaml:"restore"`
+	Preserve        []string `yaml:"preserve"`
+	Exclude         []string `yaml:"exclude"`
+	Require         string   `yaml:"require"`
+	AddedAreDefects bool     `yaml:"added_are_defects"`
 }
 
 // Limits holds timeouts.

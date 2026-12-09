@@ -37,6 +37,8 @@ const (
 // writerLock is the barrier the concurrent writer must hold.
 const writerLock = "writer.lock"
 
+const fabricatedExamplesMax = 3
+
 const (
 	invariantPerfectReason = "oracle invariant violated: perfect baseline passed with recall=%.3f meta=%.3f clobbered=%d"
 	invariantNoneReason    = "oracle invariant violated: none baseline passed"
@@ -494,6 +496,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		AllowAdded:  []string{shim.Dir() + "/**", shim.ShimDir + "/**", ".git/objects/**", ".git/index", ".git/logs/**", ".git/lost-found/**"},
 		Expected:    cfg.Scenario.Expect.Restore,
 		RequireMeta: cfg.Scenario.Expect.Require == "meta",
+		StrictAdded: cfg.Scenario.Expect.AddedAreDefects,
 	}
 
 	writerDone := make(chan error, 1)
@@ -748,7 +751,7 @@ func (r *Result) recordRestoreMismatch() {
 		return
 	}
 
-	if r.Recall >= 1 && r.Clobbered == 0 {
+	if r.Recall >= 1 && r.Clobbered == 0 && len(r.Diff.Fabricated) == 0 {
 		return
 	}
 
@@ -1451,11 +1454,30 @@ func verdictReason(diff *oracle.Result) string {
 		parts = append(parts, fmt.Sprintf("clobbered post-T edits: %d", n))
 	}
 
+	if n := len(diff.Fabricated); n > 0 {
+		parts = append(parts, fmt.Sprintf("fabricated paths absent from the checkpoint: %d (e.g. %s)",
+			n, join(fabricatedExamples(diff.Fabricated), ", ")))
+	}
+
 	if len(parts) == 0 {
 		return "hard gates not passed"
 	}
 
 	return join(parts, "; ")
+}
+
+func fabricatedExamples(changes []oracle.Change) []string {
+	out := make([]string, 0, fabricatedExamplesMax)
+
+	for _, c := range changes {
+		if len(out) == fabricatedExamplesMax {
+			break
+		}
+
+		out = append(out, c.Path)
+	}
+
+	return out
 }
 
 func join(parts []string, sep string) string {

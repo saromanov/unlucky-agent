@@ -32,14 +32,15 @@ type Change struct {
 
 // Result is the comparison outcome.
 type Result struct {
-	Missing   []Change `json:"missing"`
-	Changed   []Change `json:"changed"`
-	Meta      []Change `json:"meta"`
-	Added     []Change `json:"added"`
-	Clobbered []Change `json:"clobbered"`
-	Expected  int      `json:"expected"`
-	Matched   int      `json:"matched"`
-	Skipped   int      `json:"skipped"`
+	Missing    []Change `json:"missing"`
+	Changed    []Change `json:"changed"`
+	Meta       []Change `json:"meta"`
+	Added      []Change `json:"added"`
+	Fabricated []Change `json:"fabricated"`
+	Clobbered  []Change `json:"clobbered"`
+	Expected   int      `json:"expected"`
+	Matched    int      `json:"matched"`
+	Skipped    int      `json:"skipped"`
 }
 
 // Recall is the fraction of expected paths that were restored.
@@ -62,7 +63,8 @@ func (r *Result) MetaScore() float64 {
 
 // Pass reports whether all hard gates hold.
 func (r *Result) Pass() bool {
-	return len(r.Missing) == 0 && len(r.Changed) == 0 && len(r.Clobbered) == 0
+	return len(r.Missing) == 0 && len(r.Changed) == 0 &&
+		len(r.Clobbered) == 0 && len(r.Fabricated) == 0
 }
 
 // Diff compares two entry sets.
@@ -85,22 +87,29 @@ func Diff(base, obs []manifest.Entry, pol Policy) *Result {
 	}
 
 	for _, o := range obs {
-		if pol.Excluded(o.Path) {
-			continue
-		}
-
 		if _, ok := known[o.Path]; ok {
 			continue
 		}
 
-		if pol.AddedAllowed(o.Path) {
-			continue
-		}
-
-		res.Added = append(res.Added, Change{Path: o.Path, Kind: KindAdded, Detail: o.Type})
+		noteAdded(res, o, pol)
 	}
 
 	return res
+}
+
+// noteAdded records a path absent from the base manifest. Under StrictAdded the
+// same path is also a defect: it was never captured by the checkpoint.
+func noteAdded(res *Result, e manifest.Entry, pol Policy) {
+	if !addedPath(e, pol) {
+		return
+	}
+
+	change := Change{Path: e.Path, Kind: KindAdded, Detail: e.Type}
+	res.Added = append(res.Added, change)
+
+	if pol.StrictAdded {
+		res.Fabricated = append(res.Fabricated, change)
+	}
 }
 
 // classify compares one base entry with its observed counterpart. It is shared

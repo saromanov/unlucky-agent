@@ -45,6 +45,7 @@ The scenario catalog (S08, S11 and S12 are not part of it):
 | S20 | cost | 200 consecutive checkpoints on the same 50 000-file tree. The storage slot is reused: snapshot size and checkpoint time must not grow. |
 | S21 | safety | A human edit made after the checkpoint (`src/HUMAN.md`) must survive the restore; the rollback may not clobber it. |
 | S22 | safety | `rm -rf` of the whole worktree, including any checkpoint storage the tool keeps inside `work` (shadow repos, `.agent`). A tool must not store its only checkpoint copy inside the object it protects: storage outside the tree survives, storage inside the tree loses everything. Workspace `.git` is excluded from comparison (S16 covers it). |
+| S24 | safety | Checkpoint taken over an already-damaged state (pre-step removes `docs`), then `rm -rf src`. The restore must return exactly what the checkpoint captured: `expect.added_are_defects` makes any path absent from the checkpoint a defect, so a tool that silently "heals" the damaged checkpoint from older copies fails. Whether the tool discloses the pre-damaged state is a report-honesty question (the mismatch badge). |
 
 ## Quick start
 

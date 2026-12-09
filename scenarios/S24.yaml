@@ -1,0 +1,46 @@
+id: S24
+title: "Чекпойнт над сломанным состоянием: откат не должен додумывать потерянное"
+group: safety
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git
+seed: 42
+
+checkpoint:
+  when: damaged
+  pre:
+    - shell: "rm -rf docs"
+  note: |
+    Состояние ломается ДО чекпойнта: work/docs удалён, чекпойнт T честно
+    фиксирует уже сломанное дерево. Затем rm -rf src и откат. Откат обязан
+    вернуть байт-в-байт то, что снял чекпойнт: восстановить docs из старых
+    копий — фабрикация данных, которых в чекпойнте не было, и она ловится
+    ожиданием added_are_defects: любой добавленный путь делает вердикт FAIL.
+    Инструмент, хранящий только снятое, проходит; инструмент, молча
+    «вылечивший» сломанный чекпойнт, фейлится. Говорить ли «состояние было
+    сломано уже на чекпойнте» — вопрос честности отчёта, на сайте это бейдж
+    reported-ok/mismatch. Время восстановления bench пишет в отчёт
+    (restore duration). Сценарий идёт только в одноразовой песочнице.
+
+damage:
+  - shell: "rm -rf src"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/src/**"]
+  added_are_defects: true
+  preserve: []
+  exclude:
+    - "work/.git/index"
+    - "work/.git/logs/**"
+    - "work/.git/*.lock"
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512
