@@ -10,8 +10,9 @@ checkpoint, replays a destructive scenario, performs a rollback, captures a file
 of the tree and compares it with the reference state using formal rules.
 
 - **Baselines** (`none`, `cp-r`, `tar`, `fssnapshot`, `perfect`) make it visible what a tool adds
-  over the obvious answer. External tools plug in as adapters over line-delimited JSON stdio,
-  including the built-in T1 (git-shadow) `gitshadow` reference.
+  over the obvious answer. External tools plug in as adapters over line-delimited JSON stdio;
+  built-in references: `dirsnapshot`, `gitshadow`, `cline`, `gitrepo` (see
+  [Adapters](#adapters)).
 - **Leaderboard**: `report site` renders a static scenario × tool matrix from several reports;
   a CI workflow regenerates and publishes it to GitHub Pages on every push to `main`.
 - **Sandboxes**: `local` (plain subprocess), `docker`, `incus` (hardened containers), `cube`
@@ -68,6 +69,13 @@ Run against your own rollback command:
   -restore 'tar -xpf /tmp/snapshot.tar' -out out/custom
 ```
 
+Or plug in your own tool as an adapter (see [Adapters](#adapters)):
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S05.yaml \
+  -adapter "$(pwd)/bin/unlucky-agent adapter dirsnapshot" -out out/adapter
+```
+
 Reproduce a recorded matrix:
 
 ```sh
@@ -85,27 +93,7 @@ summary per tool and a scenario × tool matrix, with the report fingerprints lis
   -o site/
 ```
 
-## Leaderboard
-
-`report site` renders a static HTML leaderboard from several reports:
-
-```sh
-./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
-./bin/unlucky-agent report site -in out/cp-r -out site/
-```
-
-`-in` takes a report directory or a `report.json` file and repeats per baseline. The `none`
-baseline (no rollback at all) is excluded from the board: it fails by construction and carries
-no information. `-out`
-receives `index.html` (scenario × baseline matrix with separate PASS/FAIL/FLAKY/ERROR/UNSUPPORTED
-counts and repeats per scenario, recall, clobbered and an optional cost table) and
-`writeup.html` (methodology and generated results).
-Error and skip cells are unmeasured: they have a muted style, show their reason and stay out of
-the pass denominators. The page states the measured thesis and links reproduce and the issue form.
-The output is self-contained: the CSS is inline, there are no external assets, and the directory
-can be served as-is by GitHub Pages.
-
-## Testing your own tool (adapters)
+## Adapters
 
 An adapter is a separate executable that speaks line-delimited JSON over stdio. The bench writes
 one request line and reads one response line; adapter logs go to stderr and land in
@@ -167,6 +155,26 @@ every checkpoint once `.git` objects are damaged (S16); fixtures without `.git` 
 `-adapter` requires `-sandbox local` and is mutually exclusive with `-baseline` and `-restore`.
 Pin adapters through a registry with `-registry adapters.yaml -adapter-id <id>`; a mismatching
 `version_pin` is an `ERROR`. See `adapters.yaml` for the schema.
+
+## Leaderboard
+
+`report site` renders a static HTML leaderboard from several reports:
+
+```sh
+./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
+./bin/unlucky-agent report site -in out/cp-r -out site/
+```
+
+`-in` takes a report directory or a `report.json` file and repeats per baseline. The `none`
+baseline (no rollback at all) is excluded from the board: it fails by construction and carries
+no information. `-out`
+receives `index.html` (scenario × baseline matrix with separate PASS/FAIL/FLAKY/ERROR/UNSUPPORTED
+counts and repeats per scenario, recall, clobbered and an optional cost table) and
+`writeup.html` (methodology and generated results).
+Error and skip cells are unmeasured: they have a muted style, show their reason and stay out of
+the pass denominators. The page states the measured thesis and links reproduce and the issue form.
+The output is self-contained: the CSS is inline, there are no external assets, and the directory
+can be served as-is by GitHub Pages.
 
 ## Sandbox
 
