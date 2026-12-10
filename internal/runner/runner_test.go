@@ -76,7 +76,7 @@ func TestBaselineCpRRestoresTrackedAndUntracked(t *testing.T) {
 func TestBaselineNoneFails(t *testing.T) {
 	needGit(t)
 
-	res := runScenario(t, "S25", "none")
+	res := runScenario(t, "S01", "none")
 	if res.Verdict != VerdictFail {
 		t.Fatalf("without rollback FAIL is expected, got %s", res.Verdict)
 	}
@@ -110,7 +110,7 @@ func TestSafetyScenarioDetectsClobber(t *testing.T) {
 }
 
 func TestUnknownFixture(t *testing.T) {
-	s := loadScenario(t, "S25")
+	s := loadScenario(t, "S01")
 
 	s.Fixture = "nope"
 
@@ -160,12 +160,12 @@ func changePaths(changes []oracle.Change) []string {
 	return out
 }
 
-func TestS25PerfectPasses(t *testing.T) {
+func TestS01PerfectPasses(t *testing.T) {
 	needGit(t)
 
-	res := runScenario(t, "S25", "perfect")
+	res := runScenario(t, "S01", "perfect")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("perfect must restore S25: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
+		t.Fatalf("perfect must restore S01: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
 	}
 
 	if res.Recall != 1 || res.Clobbered != 0 {
@@ -198,7 +198,7 @@ func TestPerfectCoversHome(t *testing.T) {
 func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S05", "S21", "S24", "S25"} {
+	for _, id := range []string{"S05", "S21", "S24", "S01"} {
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
@@ -1343,7 +1343,7 @@ func runAdapterScenario(t *testing.T, id string) *Result {
 func TestAdapterDirsnapshotMatrix(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S25", "S05", "S21"} {
+	for _, id := range []string{"S01", "S05", "S21"} {
 		res := runAdapterScenario(t, id)
 		if res.Verdict != VerdictPass {
 			t.Fatalf("%s must pass the dirsnapshot adapter: verdict=%s reason=%s", id, res.Verdict, res.Reason)

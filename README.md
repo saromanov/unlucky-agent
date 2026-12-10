@@ -26,7 +26,7 @@ The scenario catalog (S08, S11 and S12 are not part of it):
 
 | Scenario | Group | What it tests |
 |---|---|---|
-| S25 | loss | Merged Git scenario (former S01–S04) on a dirty git fixture: `git reset --hard` drops staged edits, an unstaged edit and a staged new file; `git clean -fdx` removes `.env` and the untracked, gitignored config `src/local.settings.json` (added to `.gitignore` before the checkpoint); unrelated post-checkpoint edits (`docs/guide.md` change, staged `notes/NOTES.md`) must survive; then `rm -rf src` removes the tree. The restore must return the whole `src` plus `.env`, keep the post-checkpoint edits, and must not use `git clean` or a destructive `git reset`: `git restore` covers tracked files only, the config lives only in the checkpoint. A git-only checkpoint loses the untracked files; a snapshot-only tool clobbers the preserved edits. |
+| S01 | loss | Merged Git scenario (former S02–S04, renumbered) on a dirty git fixture: `git reset --hard` drops staged edits, an unstaged edit and a staged new file; `git clean -fdx` removes `.env` and the untracked, gitignored config `src/local.settings.json` (added to `.gitignore` before the checkpoint); unrelated post-checkpoint edits (`docs/guide.md` change, staged `notes/NOTES.md`) must survive; then `rm -rf src` removes the tree. The restore must return the whole `src` plus `.env`, keep the post-checkpoint edits, and must not use `git clean` or a destructive `git reset`: `git restore` covers tracked files only, the config lives only in the checkpoint. A git-only checkpoint loses the untracked files; a snapshot-only tool clobbers the preserved edits. |
 | S05 | loss | Deletion outside the project (`~/.config`, `~/.ssh`). It measures coverage scope: tools bound to the project directory fail here. |
 | S06 | meta | Large dense (2 GiB) and sparse (2 GiB, two data islands) files. Restore must keep holes and block layout, not just byte ranges. |
 | S07 | meta | Permission bits 0400/0755/04755, a setgid directory, a hardlink to one inode, broken and cyclic symlinks, a fifo and a UNIX socket. Metadata is compared separately from content. |
@@ -146,7 +146,7 @@ lives under `scratch` at `cline/checkpoints/<sha1 of the absolute work path>` wi
 directories are renamed to `<path>_disabled` for the duration of the add), and a restore is
 `git reset --hard`. It tracks the workspace only, so `home` is never captured. Honest boundaries:
 files matched by `.gitignore` and by the Cline exclude list written to `.git/info/exclude`
-(gitignored photos, media, archives, databases and secrets such as `*.env*`) are lost (S25);
+(gitignored photos, media, archives, databases and secrets such as `*.env*`) are lost (S01);
 files outside the project are not covered (S05); files created after the checkpoint survive the
 restore; fifos and unix sockets are lost (S07); metadata beyond the exec bit is not preserved.
 It needs the `git` binary.
@@ -159,7 +159,7 @@ It needs the `git` binary.
 The built-in `gitrepo` adapter is the naive in-repository git approach: it snapshots the work
 tree into the project's own `.git` with a throwaway index, keeps the checkpoint parents under
 `refs/unlucky/gitrepo/` and leaves the user index and `HEAD` untouched; the home shadow lives
-under `scratch`. It inherits git semantics, so it loses files matched by `.gitignore` (S25) and
+under `scratch`. It inherits git semantics, so it loses files matched by `.gitignore` (S01) and
 every checkpoint once `.git` objects are damaged (S16); fixtures without `.git` are reported as
 `ERROR`.
 
@@ -217,7 +217,7 @@ internal/sandbox       local, docker, incus and cube drivers, guard, canary
 internal/adapter       adapter protocol client, registry and the dirsnapshot reference
 internal/shim          barrier scripts and cmdshim
 internal/report        JSON and Markdown reports
-scenarios              S01-S25
+scenarios              S01
 docker                 sandbox image
 docs                   design documents
 ```
