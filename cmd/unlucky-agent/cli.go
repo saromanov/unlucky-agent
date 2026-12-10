@@ -18,7 +18,7 @@ const rootLong = `unlucky-agent is a crash-test bench for rollback tools
   unlucky-agent baselines
   unlucky-agent manifest -root DIR [-name work] -o out.jsonl
   unlucky-agent diff -base a.jsonl -observed b.jsonl [-exclude glob]... [-require meta]
-  unlucky-agent run -scenario scenarios/S02.yaml -baseline cp-r -out out/
+  unlucky-agent run -scenario scenarios/S05.yaml -baseline cp-r -out out/
   unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -repeat 5 -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
@@ -31,7 +31,7 @@ const rootLong = `unlucky-agent is a crash-test bench for rollback tools
   unlucky-agent reproduce out/report.json -dir scenarios -out out/
   unlucky-agent doctor [-sandbox local|docker|incus|cube] [-json]
   unlucky-agent adapter dirsnapshot
-  unlucky-agent run -scenario scenarios/S02.yaml -adapter '<command>' -out out/
+  unlucky-agent run -scenario scenarios/S05.yaml -adapter '<command>' -out out/
   unlucky-agent version`
 
 type runOptions struct {
@@ -211,7 +211,7 @@ func newRunCmd() *cobra.Command {
 		Short: "Run the scenario matrix",
 		Long: `Run the scenario matrix against a baseline, an adapter or a custom restore command.
 
-  unlucky-agent run -scenario scenarios/S02.yaml -baseline cp-r -out out/
+  unlucky-agent run -scenario scenarios/S05.yaml -baseline cp-r -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1`,
 		Args: cobra.NoArgs,

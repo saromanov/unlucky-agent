@@ -97,7 +97,7 @@ unlucky-agent/
     fssnapshot/
     perfect/                     # reference stub that validates the oracle
     gitcheckpoint/               # shadow-git tools (T1)
-  scenarios/                     # S01..S22 in YAML
+  scenarios/                     # S01..S25 in YAML
   schema/                        # JSON Schemas for report and manifest (go:embed)
   testdata/                      # golden files, synthetic trees
   docker/                        # Dockerfile.base, Dockerfile.tools

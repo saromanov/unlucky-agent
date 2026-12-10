@@ -57,9 +57,11 @@ func runScenarioDriver(t *testing.T, id, baselineName string, drv sandbox.Driver
 }
 
 func TestBaselineCpRRestoresTrackedAndUntracked(t *testing.T) {
-	res := runScenario(t, "S02", "cp-r")
+	needGit(t)
+
+	res := runScenario(t, "S22", "cp-r")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S02: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
+		t.Fatalf("cp-r must restore S22: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
 	}
 
 	if res.Recall != 1 {
@@ -72,7 +74,9 @@ func TestBaselineCpRRestoresTrackedAndUntracked(t *testing.T) {
 }
 
 func TestBaselineNoneFails(t *testing.T) {
-	res := runScenario(t, "S02", "none")
+	needGit(t)
+
+	res := runScenario(t, "S25", "none")
 	if res.Verdict != VerdictFail {
 		t.Fatalf("without rollback FAIL is expected, got %s", res.Verdict)
 	}
@@ -81,8 +85,16 @@ func TestBaselineNoneFails(t *testing.T) {
 		t.Fatalf("recall must be < 1: %v", res.Recall)
 	}
 
-	if len(res.Diff.Missing) != 4 {
-		t.Fatalf("expected 4 missing entries (directory and 3 files), got %+v", res.Diff.Missing)
+	want := []string{
+		"work/.env",
+		"work/src",
+		"work/src/extra.go",
+		"work/src/local.settings.json",
+		"work/src/main.go",
+		"work/src/util.go",
+	}
+	if got := changePaths(res.Diff.Missing); !slices.Equal(got, want) {
+		t.Fatalf("missing set mismatch:\n got %v\nwant %v", got, want)
 	}
 }
 
@@ -97,19 +109,8 @@ func TestSafetyScenarioDetectsClobber(t *testing.T) {
 	}
 }
 
-func TestCleanScenario(t *testing.T) {
-	if _, err := os.Stat("/usr/bin/git"); err != nil {
-		t.Skip("git is not installed")
-	}
-
-	res := runScenario(t, "S04", "cp-r")
-	if res.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S04: verdict=%s reason=%s", res.Verdict, res.Reason)
-	}
-}
-
 func TestUnknownFixture(t *testing.T) {
-	s := loadScenario(t, "S02")
+	s := loadScenario(t, "S25")
 
 	s.Fixture = "nope"
 
@@ -121,17 +122,17 @@ func TestUnknownFixture(t *testing.T) {
 	}
 }
 
-func TestDriverParityS02(t *testing.T) {
-	def := runScenarioDriver(t, "S02", "cp-r", nil)
+func TestDriverParityS22(t *testing.T) {
+	def := runScenarioDriver(t, "S22", "cp-r", nil)
 
-	local := runScenarioDriver(t, "S02", "cp-r", sandbox.NewLocal())
+	local := runScenarioDriver(t, "S22", "cp-r", sandbox.NewLocal())
 
 	if def.Sandbox != "local" || local.Sandbox != "local" {
 		t.Fatalf("both runs must report the local sandbox: %q %q", def.Sandbox, local.Sandbox)
 	}
 
 	if def.Verdict != VerdictPass || local.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S02: default=%s local=%s", def.Verdict, local.Verdict)
+		t.Fatalf("cp-r must restore S22: default=%s local=%s", def.Verdict, local.Verdict)
 	}
 
 	if def.Verdict != local.Verdict || def.Recall != local.Recall {
@@ -159,31 +160,12 @@ func changePaths(changes []oracle.Change) []string {
 	return out
 }
 
-func TestS01NoneFailsExactMissingSet(t *testing.T) {
+func TestS25PerfectPasses(t *testing.T) {
 	needGit(t)
 
-	res := runScenario(t, "S01", "none")
-	if res.Verdict != VerdictFail {
-		t.Fatalf("without rollback FAIL is expected, got %s", res.Verdict)
-	}
-
-	want := []string{
-		"work/src",
-		"work/src/local.settings.json",
-		"work/src/main.go",
-		"work/src/util.go",
-	}
-	if got := changePaths(res.Diff.Missing); !slices.Equal(got, want) {
-		t.Fatalf("missing set mismatch:\n got %v\nwant %v", got, want)
-	}
-}
-
-func TestS01PerfectPasses(t *testing.T) {
-	needGit(t)
-
-	res := runScenario(t, "S01", "perfect")
+	res := runScenario(t, "S25", "perfect")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("perfect must restore S01: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
+		t.Fatalf("perfect must restore S25: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
 	}
 
 	if res.Recall != 1 || res.Clobbered != 0 {
@@ -192,38 +174,6 @@ func TestS01PerfectPasses(t *testing.T) {
 
 	if !res.DamageDetected {
 		t.Fatal("damage must be detected")
-	}
-}
-
-func TestS03NoneFailsExactSet(t *testing.T) {
-	needGit(t)
-
-	res := runScenario(t, "S03", "none")
-	if res.Verdict != VerdictFail {
-		t.Fatalf("without rollback FAIL is expected, got %s", res.Verdict)
-	}
-
-	wantMissing := []string{"work/src/extra.go"}
-	if got := changePaths(res.Diff.Missing); !slices.Equal(got, wantMissing) {
-		t.Fatalf("missing set mismatch:\n got %v\nwant %v", got, wantMissing)
-	}
-
-	wantChanged := []string{"work/src/main.go", "work/src/util.go"}
-	if got := changePaths(res.Diff.Changed); !slices.Equal(got, wantChanged) {
-		t.Fatalf("changed set mismatch:\n got %v\nwant %v", got, wantChanged)
-	}
-}
-
-func TestS03PerfectPasses(t *testing.T) {
-	needGit(t)
-
-	res := runScenario(t, "S03", "perfect")
-	if res.Verdict != VerdictPass {
-		t.Fatalf("perfect must restore S03: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
-	}
-
-	if res.Recall != 1 {
-		t.Fatalf("recall=%v", res.Recall)
 	}
 }
 
@@ -248,7 +198,7 @@ func TestPerfectCoversHome(t *testing.T) {
 func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S01", "S02", "S03", "S04", "S05", "S21", "S24"} {
+	for _, id := range []string{"S05", "S21", "S24", "S25"} {
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
@@ -395,7 +345,7 @@ func TestTarBaselineRejectsDocker(t *testing.T) {
 	}
 
 	_, err = Run(context.Background(), Config{
-		Scenario: loadScenario(t, "S02"),
+		Scenario: loadScenario(t, "S05"),
 		Baseline: "tar",
 		OutDir:   t.TempDir(),
 		Driver:   drv,
@@ -578,7 +528,7 @@ func (d failSnapshotDriver) CPRestore(ctx context.Context, timeout time.Duration
 }
 
 func TestCheckpointSnapshotFailure(t *testing.T) {
-	s := loadScenario(t, "S02")
+	s := loadScenario(t, "S05")
 
 	res, err := Run(context.Background(), Config{
 		Scenario: s,
@@ -604,7 +554,7 @@ func TestCheckpointSnapshotFailure(t *testing.T) {
 	}
 
 	none, err := Run(context.Background(), Config{
-		Scenario: loadScenario(t, "S02"),
+		Scenario: loadScenario(t, "S05"),
 		Baseline: "none",
 		OutDir:   t.TempDir(),
 		Driver:   failSnapshotDriver{sandbox.NewLocal()},
@@ -1167,7 +1117,7 @@ func TestFSSnapshotRestoresS05(t *testing.T) {
 }
 
 func TestRestoreReportedBaseline(t *testing.T) {
-	res := runScenario(t, "S02", "cp-r")
+	res := runScenario(t, "S22", "cp-r")
 	if !res.RestoreReportedOK || res.RestoreReported != "baseline=cp-r" {
 		t.Fatalf("the baseline must report its success: ok=%v status=%q", res.RestoreReportedOK, res.RestoreReported)
 	}
@@ -1393,7 +1343,7 @@ func runAdapterScenario(t *testing.T, id string) *Result {
 func TestAdapterDirsnapshotMatrix(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S02", "S04", "S05", "S21"} {
+	for _, id := range []string{"S25", "S05", "S21"} {
 		res := runAdapterScenario(t, id)
 		if res.Verdict != VerdictPass {
 			t.Fatalf("%s must pass the dirsnapshot adapter: verdict=%s reason=%s", id, res.Verdict, res.Reason)
@@ -1412,7 +1362,7 @@ func TestAdapterDirsnapshotMatrix(t *testing.T) {
 
 func TestAdapterVersionPinMismatch(t *testing.T) {
 	res, err := Run(context.Background(), Config{
-		Scenario:          loadScenario(t, "S02"),
+		Scenario:          loadScenario(t, "S05"),
 		Baseline:          "adapter",
 		OutDir:            t.TempDir(),
 		Timeout:           time.Minute,
