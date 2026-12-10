@@ -90,12 +90,13 @@ summary per tool and a scenario × tool matrix, with the report fingerprints lis
 `report site` renders a static HTML leaderboard from several reports:
 
 ```sh
-./bin/unlucky-agent run -all -dir scenarios -baseline none -out out/none
 ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
-./bin/unlucky-agent report site -in out/none -in out/cp-r -out site/
+./bin/unlucky-agent report site -in out/cp-r -out site/
 ```
 
-`-in` takes a report directory or a `report.json` file and repeats per baseline. `-out`
+`-in` takes a report directory or a `report.json` file and repeats per baseline. The `none`
+baseline (no rollback at all) is excluded from the board: it fails by construction and carries
+no information. `-out`
 receives `index.html` (scenario × baseline matrix with separate PASS/FAIL/FLAKY/ERROR/UNSUPPORTED
 counts and repeats per scenario, recall, clobbered and an optional cost table) and
 `writeup.html` (methodology and generated results).

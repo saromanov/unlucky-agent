@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Leaderboard: error/skip cells are rendered as unmeasured and excluded from pass denominators;
   results that claimed success but mismatched are flagged; the index page states the thesis and
   links reproduce/issue.
+- Leaderboard: the `none` baseline (no rollback at all) is excluded from the site — it fails by
+  construction, so its column carries no information. The pages workflow no longer runs it.
 
 ## [0.2.0] - 2026-12-03
 
