@@ -237,6 +237,10 @@ func siteInputs(reports []*Report) ([]siteInput, error) {
 			return nil, errors.New("report site: a report has no baseline")
 		}
 
+		if label == "none" {
+			continue
+		}
+
 		if seen[label] {
 			return nil, fmt.Errorf("report site: duplicate baseline %q", label)
 		}
@@ -253,6 +257,10 @@ func siteInputs(reports []*Report) ([]siteInput, error) {
 
 		return items[i].label < items[j].label
 	})
+
+	if len(items) == 0 {
+		return nil, errors.New("report site: no measurable baselines")
+	}
 
 	return items, nil
 }
@@ -758,9 +766,8 @@ const siteWriteupTmpl = `<!doctype html>
 <section id="reproduce">
 <h2>Reproduce</h2>
 <pre><code>make build
-./bin/unlucky-agent run -all -dir scenarios -baseline none -out out/none
 ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
-./bin/unlucky-agent report site -in out/none -in out/cp-r -out site/</code></pre>
+./bin/unlucky-agent report site -in out/cp-r -out site/</code></pre>
 <p>Every run writes its own <code>report.json</code> and <code>report.md</code>. This page and the leaderboard are generated from those files; no number here is hand-written.</p>
 </section>
 </article>

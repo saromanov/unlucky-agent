@@ -85,7 +85,7 @@ make build
   -repeat 3 -skip S06,S19,S20 -out out/dirsnapshot
 ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitshadow \
   -repeat 3 -skip S06,S19,S20 -out out/gitshadow
-./bin/unlucky-agent report site out/none/report.json out/cp-r/report.json out/tar/report.json \
+./bin/unlucky-agent report site out/cp-r/report.json out/tar/report.json \
   out/perfect/report.json out/dirsnapshot/report.json out/gitshadow/report.json -o site/
 ./bin/unlucky-agent reproduce out/cp-r/report.json -dir scenarios -out out/cp-r
 ```

@@ -60,10 +60,8 @@ func TestWriteSite(t *testing.T) {
 	for _, want := range []string{
 		`class="verdict pass">PASS<`,
 		`class="verdict fail">FAIL<`,
-		`class="verdict flaky">FLAKY<`,
 		"pass 2</span>",
-		"fail 2</span>",
-		"flaky 1</span>",
+		"fail 1</span>",
 		"unsupported 0</span>",
 		"n=3",
 		"missing 1",
@@ -75,8 +73,8 @@ func TestWriteSite(t *testing.T) {
 		}
 	}
 
-	if strings.Index(index, `<div class="baseline">none</div>`) > strings.Index(index, `<div class="baseline">cp-r</div>`) {
-		t.Fatalf("columns must follow the baseline order:\n%s", index)
+	if strings.Contains(index, `<div class="baseline">none</div>`) {
+		t.Fatalf("the none baseline must not get a column:\n%s", index)
 	}
 
 	if strings.Contains(index, "<h2>Cost</h2>") {
@@ -86,12 +84,19 @@ func TestWriteSite(t *testing.T) {
 	for _, want := range []string{
 		"Measuring what rollback tools lose",
 		"2/3 scenarios pass",
-		"0/3 scenarios pass",
 		"loss 1/1, meta 1/2",
-		"loss 0/1, meta 0/2",
 	} {
 		if !strings.Contains(writeup, want) {
 			t.Fatalf("writeup must contain %q:\n%s", want, writeup)
+		}
+	}
+
+	for _, notWant := range []string{
+		"0/3 scenarios pass",
+		"loss 0/1, meta 0/2",
+	} {
+		if strings.Contains(writeup, notWant) {
+			t.Fatalf("writeup must not contain %q:\n%s", notWant, writeup)
 		}
 	}
 }
@@ -327,7 +332,7 @@ func TestWriteSiteThesis(t *testing.T) {
 		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
 		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
 	}, nil)
-	none := New("run-none", "1.0.0", "none", started, []runner.Result{
+	tar := New("run-tar", "1.0.0", "tar", started, []runner.Result{
 		{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
 		{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 	}, nil)
@@ -338,7 +343,7 @@ func TestWriteSiteThesis(t *testing.T) {
 
 	out := t.TempDir()
 
-	if err := WriteSite(out, []*Report{cpR, none, fss}, siteTestMeta()); err != nil {
+	if err := WriteSite(out, []*Report{cpR, tar, fss}, siteTestMeta()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -360,13 +365,13 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 		want    string
 	}{
 		{
-			name: "none failing",
+			name: "one failing",
 			reports: []*Report{
 				New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
 					{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
 					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
 				}, nil),
-				New("run-none", "1.0.0", "none", started, []runner.Result{
+				New("run-tar", "1.0.0", "tar", started, []runner.Result{
 					{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
 					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
 				}, nil),
@@ -381,7 +386,7 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 					{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
 					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
 				}, nil),
-				New("run-none", "1.0.0", "none", started, []runner.Result{
+				New("run-tar", "1.0.0", "tar", started, []runner.Result{
 					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
 					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 				}, nil),
@@ -400,7 +405,7 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
 					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 				}, nil),
-				New("run-none", "1.0.0", "none", started, []runner.Result{
+				New("run-tar", "1.0.0", "tar", started, []runner.Result{
 					{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
 					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 				}, nil),
