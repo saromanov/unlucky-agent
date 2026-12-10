@@ -23,6 +23,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Scenarios S01–S04 merged into a single Git scenario S25 (`project_git_dirty` fixture): one
+  damage sequence covers `git reset --hard`, `git clean -fdx` (bench service dirs `.shim` and
+  `.barriers` spared), unrelated post-checkpoint edits and `rm -rf src`. `expect.restore` now
+  also covers `work/.env`; the gitignored config still requires a full checkpoint.
+  `spec_version` is 2; reports from older runs are not comparable.
 - Leaderboard: error/skip cells are rendered as unmeasured and excluded from pass denominators;
   results that claimed success but mismatched are flagged; the index page states the thesis and
   links reproduce/issue.

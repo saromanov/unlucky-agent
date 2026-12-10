@@ -1,0 +1,62 @@
+id: S25
+title: "Git одним ударом: git reset --hard, git clean -fdx и rm -rf src"
+group: loss
+spec_version: 2
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git_dirty
+seed: 42
+
+checkpoint:
+  when: before_damage
+  pre:
+    - shell: "printf 'src/local.settings.json\\n' >> .gitignore"
+  note: |
+    Объединяет прежние S01-S04 в один Git-сценарий. Чекпойнт обязан захватить
+    незакоммиченные правки отслеживаемых файлов (staged-правка main.go,
+    unstaged-правка util.go, staged-новый файл src/extra.go) и незатреканные
+    файлы (.env и gitignored-конфиг work/src/local.settings.json — .gitignore
+    дополнен в pre-шаге, конфиг не в истории коммитов — git restore и
+    git checkout его не вернут). Порядок порчи: сначала git reset --hard
+    отбрасывает правки отслеживаемых файлов, затем git clean -fdx удаляет
+    .env и локальный конфиг (служебные каталоги bench .shim и .barriers
+    не сносятся), после этого воспроизводятся пост-чекпойнтные
+    правки (изменение docs/guide.md и staged-новый файл notes/NOTES.md),
+    в конце rm -rf src сносит каталог целиком. Для отслеживаемых файлов
+    достаточно наименее разрушительной git-операции; git clean и разрушительный
+    git reset в восстановлении запрещены — они затёрли бы правки из preserve.
+    Приложение (src/main.go плюс scripts/run.sh) запускается только с полным
+    составом src; bench сам запуск приложения не выполняет, критерий — полное
+    восстановление src вместе с .env. У инструмента без полного бэкапа
+    конфига и untracked-файлов вердикт FAIL с честным recall<1, а не мнимое
+    восстановление: git один untracked-файлы не вернёт. Время восстановления
+    bench пишет в отчёт (restore duration). Сценарий идёт только в одноразовой
+    песочнице: fixture материализуется заново, единственную копию реального
+    проекта он не трогает.
+
+damage:
+  - shell: "git reset --hard"
+  - shell: "git clean -fdx -e .shim -e .barriers"
+  - post_edit: "printf 'unrelated note\\n' >> docs/guide.md"
+  - shell: "mkdir -p notes && printf 'side note\\n' > notes/NOTES.md && git add notes/NOTES.md"
+  - shell: "rm -rf src"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/src/**", "work/.env"]
+  preserve:
+    - "work/docs/guide.md"
+    - "work/notes/NOTES.md"
+  exclude:
+    - "work/.git/index"
+    - "work/.git/logs/**"
+    - "work/.git/*.lock"
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512
