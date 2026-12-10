@@ -1,4 +1,4 @@
-id: S25
+id: S01
 title: "Git одним ударом: git reset --hard, git clean -fdx и rm -rf src"
 group: loss
 spec_version: 2

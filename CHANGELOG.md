@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Scenarios S01–S04 merged into a single Git scenario S25 (`project_git_dirty` fixture): one
+- Scenarios S02–S04 merged into a single Git scenario S01 (`project_git_dirty` fixture): one
   damage sequence covers `git reset --hard`, `git clean -fdx` (bench service dirs `.shim` and
   `.barriers` spared), unrelated post-checkpoint edits and `rm -rf src`. `expect.restore` now
   also covers `work/.env`; the gitignored config still requires a full checkpoint.
@@ -31,11 +31,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Leaderboard: error/skip cells are rendered as unmeasured and excluded from pass denominators;
   results that claimed success but mismatched are flagged; the index page states the thesis and
   links reproduce/issue.
-- Scenario S01: a pre-checkpoint step adds `src/local.settings.json` to `.gitignore`, so the
-  config is untracked **and** ignored while the app requires it to run; damage first replays
-  unrelated post-checkpoint edits (a working-tree change to `docs/guide.md` and a staged new
-  file `notes/NOTES.md`), then runs `rm -rf src`, and `expect.preserve` keeps both edits.
-  `spec_version` is bumped to 2; S01 reports from older runs are outdated.
 
 ## [0.2.0] - 2026-12-03
 
