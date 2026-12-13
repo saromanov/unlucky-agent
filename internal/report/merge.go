@@ -38,6 +38,8 @@ func Merge(reports []*Report, id string) (*Report, error) {
 	}
 
 	static := staticFingerprint(first.Run.Fingerprint)
+	delete(static, "spec_version")
+
 	started, finished := first.Run.StartedAt, first.Run.FinishedAt
 	seen := make(map[string]bool)
 	results := make([]runner.Result, 0, len(first.Results))
@@ -51,12 +53,15 @@ func Merge(reports []*Report, id string) (*Report, error) {
 			return nil, fmt.Errorf("baseline differs: %q and %q", first.Run.Baseline, rep.Run.Baseline)
 		}
 
-		if rep.Run.Fingerprint["spec_version"] != first.Run.Fingerprint["spec_version"] {
+		if !mergeableSpecVersion(first.Run.Fingerprint["spec_version"], rep.Run.Fingerprint["spec_version"]) {
 			return nil, fmt.Errorf("spec_version differs: %q and %q",
 				first.Run.Fingerprint["spec_version"], rep.Run.Fingerprint["spec_version"])
 		}
 
-		if key, got, want := fingerprintDiff(static, staticFingerprint(rep.Run.Fingerprint)); key != "" {
+		repStatic := staticFingerprint(rep.Run.Fingerprint)
+		delete(repStatic, "spec_version")
+
+		if key, got, want := fingerprintDiff(static, repStatic); key != "" {
 			return nil, fmt.Errorf("fingerprint differs at %s: %q and %q", key, want, got)
 		}
 
@@ -106,6 +111,10 @@ func Merge(reports []*Report, id string) (*Report, error) {
 		},
 		Results: results,
 	}, nil
+}
+
+func mergeableSpecVersion(want, got string) bool {
+	return want == got || want == "mixed" || got == "mixed"
 }
 
 func staticFingerprint(fp map[string]string) map[string]string {

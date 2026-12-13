@@ -129,6 +129,52 @@ func TestMergeReportsValidation(t *testing.T) {
 	}
 }
 
+func TestMergeReportsSpecVersion(t *testing.T) {
+	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name    string
+		first   string
+		second  string
+		wantErr bool
+	}{
+		{name: "mixed and concrete", first: "mixed", second: "1"},
+		{name: "concrete and mixed", first: "1", second: "mixed"},
+		{name: "two concrete versions", first: "1", second: "2", wantErr: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			firstFP := baseFingerprint()
+			firstFP["spec_version"] = tc.first
+
+			secondFP := baseFingerprint()
+			secondFP["spec_version"] = tc.second
+
+			one := shardReport("run-1", started, firstFP, "S01")
+			two := shardReport("run-2", started, secondFP, "S02")
+
+			merged, err := Merge([]*Report{one, two}, "merged")
+
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "spec_version differs") {
+					t.Fatalf("error=%v, want spec_version differs", err)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if len(merged.Results) != 2 {
+				t.Fatalf("results=%v, want two merged results", merged.Results)
+			}
+		})
+	}
+}
+
 func TestRenderLoadedReport(t *testing.T) {
 	path := t.TempDir() + "/report.json"
 	rep := shardReport("run-1", time.Now(), baseFingerprint(), "S02")
