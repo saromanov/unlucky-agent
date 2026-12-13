@@ -61,12 +61,16 @@ jobs:
         continue-on-error: true
         run: mkdir -p out/gitrepo-merged && ./bin/unlucky-agent report merge out/gitrepo/report.json out/gitrepo-s19/report.json out/gitrepo-s20/report.json -o out/gitrepo-merged/report.json
       - name: matrix cline adapter
+        continue-on-error: true
         run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id cline -repeat 3 -skip S06,S09,S17,S19,S20 -out out/cline
       - name: cost cline S19
+        continue-on-error: true
         run: ./bin/unlucky-agent run -scenario scenarios/S19.yaml -registry adapters.yaml -adapter-id cline -repeat 1 -out out/cline-s19
       - name: cost cline S20
+        continue-on-error: true
         run: ./bin/unlucky-agent run -scenario scenarios/S20.yaml -timeout 15m -registry adapters.yaml -adapter-id cline -repeat 1 -out out/cline-s20
       - name: merge cline
+        continue-on-error: true
         run: mkdir -p out/cline-merged && ./bin/unlucky-agent report merge out/cline/report.json out/cline-s19/report.json out/cline-s20/report.json -o out/cline-merged/report.json
       - name: report site
         run: |
