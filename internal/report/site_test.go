@@ -50,7 +50,7 @@ func siteTestMeta() map[string]ScenarioInfo {
 func TestWriteSite(t *testing.T) {
 	out := t.TempDir()
 
-	if err := WriteSite(out, siteTestReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta()); err != nil {
+	if err := WriteSite(out, siteTestReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -111,7 +111,7 @@ func TestWriteSiteUnsupportedIsNotFail(t *testing.T) {
 	}, nil)
 	rep.Run.Repeat = 5
 
-	if err := WriteSite(out, []*Report{rep}, siteTestMeta()); err != nil {
+	if err := WriteSite(out, []*Report{rep}, siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,7 +148,7 @@ func siteDeadColumnReports(started time.Time) []*Report {
 func TestBuildSiteDropsDeadColumns(t *testing.T) {
 	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 
-	data, err := buildSite(siteDeadColumnReports(started), siteTestMeta())
+	data, err := buildSite(siteDeadColumnReports(started), siteTestMeta(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestBuildSiteDropsDeadColumns(t *testing.T) {
 func TestWriteSiteDroppedBlock(t *testing.T) {
 	out := t.TempDir()
 
-	if err := WriteSite(out, siteDeadColumnReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta()); err != nil {
+	if err := WriteSite(out, siteDeadColumnReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -238,7 +238,7 @@ func TestWriteSiteCost(t *testing.T) {
 		Steps:             []runner.StepTiming{{Index: 0, Kind: "toolcall", US: 700}},
 	}}, nil)
 
-	if err := WriteSite(out, []*Report{rep}, nil); err != nil {
+	if err := WriteSite(out, []*Report{rep}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -270,7 +270,7 @@ func TestWriteSiteUnmeasuredExcludedFromDenominator(t *testing.T) {
 	}, nil)
 	rep.Run.Repeat = 3
 
-	if err := WriteSite(out, []*Report{rep}, siteTestMeta()); err != nil {
+	if err := WriteSite(out, []*Report{rep}, siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -310,7 +310,7 @@ func TestWriteSiteReportsMismatchBadge(t *testing.T) {
 		RestoreReported:   "exit=0",
 	}}, nil)
 
-	if err := WriteSite(out, []*Report{rep}, siteTestMeta()); err != nil {
+	if err := WriteSite(out, []*Report{rep}, siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -343,7 +343,7 @@ func TestWriteSiteThesis(t *testing.T) {
 
 	out := t.TempDir()
 
-	if err := WriteSite(out, []*Report{cpR, tar, fss}, siteTestMeta()); err != nil {
+	if err := WriteSite(out, []*Report{cpR, tar, fss}, siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -418,7 +418,7 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 	for _, tc := range cases {
 		out := t.TempDir()
 
-		if err := WriteSite(out, tc.reports, siteTestMeta()); err != nil {
+		if err := WriteSite(out, tc.reports, siteTestMeta(), false); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
 
@@ -433,7 +433,7 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 func TestWriteSiteHeaderLinks(t *testing.T) {
 	out := t.TempDir()
 
-	if err := WriteSite(out, siteTestReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta()); err != nil {
+	if err := WriteSite(out, siteTestReports(time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)), siteTestMeta(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -455,7 +455,7 @@ func TestWriteSiteHeaderLinks(t *testing.T) {
 }
 
 func TestWriteSiteNoReports(t *testing.T) {
-	if err := WriteSite(t.TempDir(), nil, nil); err == nil {
+	if err := WriteSite(t.TempDir(), nil, nil, false); err == nil {
 		t.Fatal("an empty report list must fail")
 	}
 }
@@ -465,7 +465,7 @@ func TestWriteSiteDuplicateBaseline(t *testing.T) {
 	first := New("run-1", "1.0.0", "cp-r", started, nil, nil)
 	second := New("run-2", "1.0.0", "cp-r", started, nil, nil)
 
-	if err := WriteSite(t.TempDir(), []*Report{first, second}, nil); err == nil {
+	if err := WriteSite(t.TempDir(), []*Report{first, second}, nil, false); err == nil {
 		t.Fatal("a duplicate baseline must fail")
 	}
 }
@@ -491,5 +491,258 @@ func TestLoadInput(t *testing.T) {
 
 	if _, err := LoadInput(filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("a missing path must fail")
+	}
+}
+
+func siteDivergentReports(started time.Time) []*Report {
+	cpR := New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S03", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S04", Verdict: runner.VerdictError},
+	}, nil)
+	tar := New("run-tar", "1.0.0", "tar", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S03", Verdict: runner.VerdictSkipped, Reason: "requires root"},
+		{ScenarioID: "S04", Verdict: runner.VerdictError},
+	}, nil)
+
+	return []*Report{cpR, tar}
+}
+
+func siteDivergentMeta() map[string]ScenarioInfo {
+	return map[string]ScenarioInfo{
+		"S01": {Title: "delete the project directory", Group: "loss"},
+		"S02": {Title: "hardlinks", Group: "meta"},
+		"S03": {Title: "sparse image", Group: "meta"},
+		"S04": {Title: "host probe", Group: "failure"},
+	}
+}
+
+func TestBuildSiteOnlyDivergent(t *testing.T) {
+	const banner = "Only scenarios where measured verdicts diverge are shown."
+
+	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name       string
+		divergent  bool
+		wantRows   []string
+		wantCount  int
+		wantBanner bool
+	}{
+		{
+			name:       "all rows",
+			divergent:  false,
+			wantRows:   []string{"S01", "S02", "S03", "S04"},
+			wantCount:  4,
+			wantBanner: false,
+		},
+		{
+			name:       "diverging rows only",
+			divergent:  true,
+			wantRows:   []string{"S01"},
+			wantCount:  1,
+			wantBanner: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := buildSite(siteDivergentReports(started), siteDivergentMeta(), tc.divergent)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			ids := make([]string, 0, len(data.Rows))
+			for _, row := range data.Rows {
+				ids = append(ids, row.ID)
+			}
+
+			if got := strings.Join(ids, ","); got != strings.Join(tc.wantRows, ",") {
+				t.Fatalf("rows=%q, want %q", got, strings.Join(tc.wantRows, ","))
+			}
+
+			if data.ScenarioCount != tc.wantCount {
+				t.Fatalf("scenario count=%d, want %d", data.ScenarioCount, tc.wantCount)
+			}
+
+			out := t.TempDir()
+
+			if err := WriteSite(out, siteDivergentReports(started), siteDivergentMeta(), tc.divergent); err != nil {
+				t.Fatal(err)
+			}
+
+			index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+			if got := strings.Contains(index, banner); got != tc.wantBanner {
+				t.Fatalf("banner presence=%v, want %v:\n%s", got, tc.wantBanner, index)
+			}
+
+			if strings.Contains(index, `<span class="id">S02</span>`) == tc.divergent {
+				t.Fatalf("non-diverging row S02 must be dropped when the filter is on:\n%s", index)
+			}
+		})
+	}
+}
+
+func siteCostReports(started time.Time) []*Report {
+	cost := func(id string) runner.Result {
+		return runner.Result{
+			ScenarioID:        id,
+			Verdict:           runner.VerdictPass,
+			Recall:            1,
+			CheckpointTimesUS: []int64{10000},
+		}
+	}
+	cpR := New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
+		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+		cost("S19"),
+		cost("S20"),
+	}, nil)
+	tar := New("run-tar", "1.0.0", "tar", started, []runner.Result{
+		{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
+		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
+		cost("S19"),
+		cost("S20"),
+	}, nil)
+
+	return []*Report{cpR, tar}
+}
+
+func siteCostMeta() map[string]ScenarioInfo {
+	return map[string]ScenarioInfo{
+		"S01": {Title: "delete the project directory", Group: "loss"},
+		"S02": {Title: "hardlinks", Group: "meta"},
+		"S19": {Title: "cost of a call", Group: "cost"},
+		"S20": {Title: "consecutive checkpoints", Group: "cost"},
+	}
+}
+
+func TestBuildSiteCostScenariosExcluded(t *testing.T) {
+	started := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name      string
+		divergent bool
+		wantRows  string
+		wantCount int
+	}{
+		{name: "flag off", divergent: false, wantRows: "S01,S02", wantCount: 2},
+		{name: "flag on", divergent: true, wantRows: "S01", wantCount: 1},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := buildSite(siteCostReports(started), siteCostMeta(), tc.divergent)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			ids := make([]string, 0, len(data.Rows))
+			for _, row := range data.Rows {
+				ids = append(ids, row.ID)
+			}
+
+			if got := strings.Join(ids, ","); got != tc.wantRows {
+				t.Fatalf("rows=%q, want %q", got, tc.wantRows)
+			}
+
+			if data.ScenarioCount != tc.wantCount {
+				t.Fatalf("scenario count=%d, want %d", data.ScenarioCount, tc.wantCount)
+			}
+
+			if len(data.Columns) != 2 {
+				t.Fatalf("two live columns expected, got %+v", data.Columns)
+			}
+
+			col := data.Columns[0]
+			if col.Pass != 2 || col.Fail != 0 || col.Total != 2 || col.Measured != 2 {
+				t.Fatalf("cost scenarios must stay out of the column counts: %+v", col)
+			}
+
+			if col.Groups != "loss 1/1, meta 1/1" {
+				t.Fatalf("cost group must stay out of the group summary: %q", col.Groups)
+			}
+
+			if len(data.Cost) != 4 {
+				t.Fatalf("cost rows must keep both scenarios of both baselines, got %+v", data.Cost)
+			}
+
+			out := t.TempDir()
+
+			if err := WriteSite(out, siteCostReports(started), siteCostMeta(), tc.divergent); err != nil {
+				t.Fatal(err)
+			}
+
+			index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+			for _, unwanted := range []string{
+				`<span class="id">S19</span>`,
+				`<span class="id">S20</span>`,
+				"cost 2/2",
+				"4 scenarios",
+				"4 runs",
+			} {
+				if strings.Contains(index, unwanted) {
+					t.Fatalf("cost scenarios must stay out of the matrix, found %q:\n%s", unwanted, index)
+				}
+			}
+
+			for _, want := range []string{
+				`<td class="num">S19</td>`,
+				`<td class="num">S20</td>`,
+			} {
+				if !strings.Contains(index, want) {
+					t.Fatalf("cost table must contain %q:\n%s", want, index)
+				}
+			}
+		})
+	}
+}
+
+func TestWriteSiteMachine(t *testing.T) {
+	out := t.TempDir()
+
+	rep := New("run", "1.0.0", "cp-r", time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC), []runner.Result{{
+		ScenarioID:        "S19",
+		Verdict:           runner.VerdictPass,
+		Recall:            1,
+		CheckpointTimesUS: []int64{10000},
+	}}, map[string]string{
+		"platform":      "linux/amd64",
+		"env_cpu":       "AMD EPYC 7763",
+		"env_cores":     "8",
+		"env_mem":       "15926MiB",
+		"env_kernel":    "6.8.0-45-generic",
+		"env_fs":        "0xef53",
+		"env_page_size": "4096",
+	})
+
+	if err := WriteSite(out, []*Report{rep}, nil, false); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+
+	for _, want := range []string{
+		"<th>CPU</th>",
+		"<th>Cores</th>",
+		"<th>Memory</th>",
+		"<th>Kernel</th>",
+		"Cost numbers are machine-relative and are not pass/fail verdicts; compare only rows measured on the same hardware.",
+		"<td>AMD EPYC 7763</td>",
+		`<td class="num">8</td>`,
+		`<td class="num">15926MiB</td>`,
+		"<td>linux/amd64</td>",
+		"<td>6.8.0-45-generic</td>",
+		"<td>0xef53</td>",
+		`<td class="num">4096</td>`,
+	} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("machine table must contain %q:\n%s", want, index)
+		}
 	}
 }

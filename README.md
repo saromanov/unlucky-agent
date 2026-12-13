@@ -20,8 +20,9 @@ of the tree and compares it with the reference state using formal rules.
 - **Scenarios**: a 21-id catalog of loss, metadata, semantics, failure, safety and cost cases;
   S06, S19 and S20 need 8+ GiB RAM.
 - **Reproducibility**: every report carries a fingerprint (tool, spec version, sandbox image,
-  fixture hash, environment probes); `reproduce` reruns a recorded matrix and classifies a
-  divergence as `environment` or `matrix`.
+  fixture hash, environment probes including CPU model, core count, total memory, kernel, page
+  size and filesystem); `reproduce` reruns a recorded matrix and classifies a divergence as
+  `environment` or `matrix`.
 
 The scenario catalog (S08, S11 and S12 are not part of it):
 
@@ -175,6 +176,17 @@ Error and skip cells are unmeasured: they have a muted style, show their reason 
 the pass denominators. The page states the measured thesis and links reproduce and the issue form.
 The output is self-contained: the CSS is inline, there are no external assets, and the directory
 can be served as-is by GitHub Pages.
+
+Cost scenarios (S19, S20) are excluded from the pass/fail matrix and from the per-column
+verdict counts; they are rendered in a separate cost table together with a machine
+characteristics table (CPU, cores, memory, platform, kernel, filesystem, page size) taken from
+each report's fingerprint. Cost numbers are machine-relative: compare only rows measured on the
+same hardware.
+
+`-only-divergent` keeps a scenario row only when its measured verdicts (PASS, FAIL, FLAKY)
+disagree across at least two baselines. ERROR, SKIP and absent cells neither create nor block
+divergence, and cost scenarios never reach the matrix. The published board uses this flag, so it
+shows only the scenarios where the measured verdicts diverge; the header states that filter.
 
 ## Sandbox
 

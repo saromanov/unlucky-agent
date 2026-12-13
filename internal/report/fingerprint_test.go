@@ -76,7 +76,7 @@ func TestBuildFingerprintRestoreCmdOmitted(t *testing.T) {
 func TestBuildFingerprintEnvironment(t *testing.T) {
 	fp := BuildFingerprint("1.0.0", nil, "local", "", "", "cp-r", "")
 
-	for _, key := range []string{"env_kernel", "env_page_size", "env_fs", "env_tar", "env_sed"} {
+	for _, key := range []string{"env_kernel", "env_page_size", "env_fs", "env_cpu", "env_cores", "env_mem", "env_tar", "env_sed"} {
 		if _, ok := fp[key]; !ok {
 			t.Fatalf("the fingerprint must carry %s: %v", key, fp)
 		}
@@ -85,6 +85,11 @@ func TestBuildFingerprintEnvironment(t *testing.T) {
 	pageSize, err := strconv.Atoi(fp["env_page_size"])
 	if err != nil || pageSize <= 0 {
 		t.Fatalf("env_page_size=%q must be a positive integer", fp["env_page_size"])
+	}
+
+	cores, err := strconv.Atoi(fp["env_cores"])
+	if err != nil || cores <= 0 {
+		t.Fatalf("env_cores=%q must be a positive integer", fp["env_cores"])
 	}
 }
 

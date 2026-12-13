@@ -375,6 +375,8 @@ func newReportSiteCmd() *cobra.Command {
 
 	var out, dir string
 
+	var onlyDivergent bool
+
 	cmd := &cobra.Command{
 		Use:   "site",
 		Short: "Render the static leaderboard site",
@@ -383,7 +385,7 @@ func newReportSiteCmd() *cobra.Command {
   unlucky-agent report site -in out/cp-r -out site/`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return cmdReportSite(in, out, dir)
+			return cmdReportSite(in, out, dir, onlyDivergent)
 		},
 	}
 
@@ -391,6 +393,7 @@ func newReportSiteCmd() *cobra.Command {
 	flags.StringArrayVar(&in, "in", nil, "report directory or report.json (repeatable)")
 	flags.StringVar(&out, "out", "site", "output directory")
 	flags.StringVar(&dir, "dir", "scenarios", "scenario directory")
+	flags.BoolVar(&onlyDivergent, "only-divergent", false, "show only scenarios whose measured verdicts diverge")
 
 	return cmd
 }

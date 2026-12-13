@@ -945,7 +945,7 @@ func cmdReportCheck(reportPath, failOn string) error {
 	return nil
 }
 
-func cmdReportSite(inputs []string, outDir, dir string) error {
+func cmdReportSite(inputs []string, outDir, dir string, onlyDivergent bool) error {
 	if len(inputs) == 0 {
 		return errors.New("report site: no -in given")
 	}
@@ -980,7 +980,7 @@ func cmdReportSite(inputs []string, outDir, dir string) error {
 		meta[s.ID] = report.ScenarioInfo{Title: s.Title, Group: s.Group}
 	}
 
-	if err := report.WriteSite(outDir, reports, meta); err != nil {
+	if err := report.WriteSite(outDir, reports, meta, onlyDivergent); err != nil {
 		return err
 	}
 

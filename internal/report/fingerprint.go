@@ -33,6 +33,9 @@ func BuildFingerprint(toolVersion string, scenarios []*scenario.Scenario, sandbo
 		"spec_version":  specVersion(scenarios),
 		"env_kernel":    envKernel(),
 		"env_page_size": strconv.Itoa(os.Getpagesize()),
+		"env_cpu":       envCPU(),
+		"env_cores":     strconv.Itoa(runtime.NumCPU()),
+		"env_mem":       envMem(),
 		"env_fs":        envFS(os.TempDir()),
 		"env_tar":       envVersion("tar"),
 		"env_sed":       envVersion("sed"),
@@ -105,6 +108,12 @@ func envVersion(name string) string {
 	value, _ := ProbeTool(name)
 
 	return value
+}
+
+func formatMiB(bytes int64) string {
+	const mib = 1024 * 1024
+
+	return strconv.FormatInt((bytes+mib/2)/mib, 10) + "MiB"
 }
 
 func ProbeKernel() (string, error) {

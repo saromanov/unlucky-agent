@@ -74,6 +74,17 @@ type siteDropped struct {
 	Reason   string
 }
 
+type siteMachineRow struct {
+	Baseline string
+	CPU      string
+	Cores    string
+	Memory   string
+	Platform string
+	Kernel   string
+	FS       string
+	PageSize string
+}
+
 type siteData struct {
 	Title         string
 	Baselines     string
@@ -86,10 +97,12 @@ type siteData struct {
 	MeasuredCols  int
 	FailingCols   int
 	FailingClause string
+	OnlyDivergent bool
 	Columns       []siteColumn
 	Rows          []siteRow
 	Dropped       []siteDropped
 	Cost          []siteCostRow
+	Machines      []siteMachineRow
 }
 
 var siteFuncs = template.FuncMap{
@@ -111,8 +124,8 @@ func LoadInput(path string) (*Report, error) {
 	return Load(path)
 }
 
-func WriteSite(outDir string, reports []*Report, meta map[string]ScenarioInfo) error {
-	data, err := buildSite(reports, meta)
+func WriteSite(outDir string, reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bool) error {
+	data, err := buildSite(reports, meta, onlyDivergent)
 	if err != nil {
 		return err
 	}
@@ -128,17 +141,16 @@ func WriteSite(outDir string, reports []*Report, meta map[string]ScenarioInfo) e
 	return writeSiteFile(filepath.Join(outDir, "writeup.html"), "writeup", siteWriteupTmpl, data)
 }
 
-func buildSite(reports []*Report, meta map[string]ScenarioInfo) (*siteData, error) {
+func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bool) (*siteData, error) {
 	items, err := siteInputs(reports)
 	if err != nil {
 		return nil, err
 	}
 
-	ids := siteScenarioIDs(items)
 	data := &siteData{
 		Title:         "unlucky-agent leaderboard",
-		ScenarioCount: len(ids),
 		BaselineCount: len(items),
+		OnlyDivergent: onlyDivergent,
 	}
 
 	started := items[0].rep.Run.StartedAt
@@ -160,6 +172,7 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo) (*siteData, erro
 		platforms[it.rep.Run.Platform] = true
 		labels = append(labels, it.label)
 		data.Columns = append(data.Columns, siteColumnFor(it, meta))
+		data.Machines = append(data.Machines, siteMachineFor(it))
 	}
 
 	data.Baselines = strings.Join(labels, ", ")
@@ -168,7 +181,7 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo) (*siteData, erro
 	data.Version = strings.Join(sortedKeys(versions), ", ")
 	data.Platform = strings.Join(sortedKeys(platforms), ", ")
 
-	for _, id := range ids {
+	for _, id := range siteScenarioIDs(items, meta) {
 		info := meta[id]
 		row := siteRow{ID: id, Title: info.Title, Group: info.Group}
 
@@ -180,8 +193,14 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo) (*siteData, erro
 			row.Cells = append(row.Cells, siteCellFor(it.rep, id))
 		}
 
+		if onlyDivergent && !siteDivergent(row) {
+			continue
+		}
+
 		data.Rows = append(data.Rows, row)
 	}
+
+	data.ScenarioCount = len(data.Rows)
 
 	for _, it := range items {
 		for _, row := range costRows(it.rep) {
@@ -265,11 +284,15 @@ func siteInputs(reports []*Report) ([]siteInput, error) {
 	return items, nil
 }
 
-func siteScenarioIDs(items []siteInput) []string {
+func siteScenarioIDs(items []siteInput, meta map[string]ScenarioInfo) []string {
 	seen := map[string]bool{}
 
 	for _, it := range items {
 		for _, res := range it.rep.Results {
+			if siteCostGroup(meta[res.ScenarioID].Group) {
+				continue
+			}
+
 			seen[res.ScenarioID] = true
 		}
 	}
@@ -307,6 +330,11 @@ func siteColumnFor(it siteInput, meta map[string]ScenarioInfo) siteColumn {
 	groups := map[string][2]int{}
 
 	for _, res := range it.rep.Results {
+		group := meta[res.ScenarioID].Group
+		if siteCostGroup(group) {
+			continue
+		}
+
 		col.Total++
 
 		switch res.Verdict {
@@ -326,7 +354,6 @@ func siteColumnFor(it siteInput, meta map[string]ScenarioInfo) siteColumn {
 			col.Measured++
 		}
 
-		group := meta[res.ScenarioID].Group
 		if group == "" {
 			group = "unknown"
 		}
@@ -405,6 +432,48 @@ func siteMeasured(verdict string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func siteCostGroup(group string) bool {
+	return group == "cost"
+}
+
+func siteDivergent(row siteRow) bool {
+	verdicts := map[string]bool{}
+
+	for _, cell := range row.Cells {
+		if !cell.Present || !siteMeasured(cell.Verdict) {
+			continue
+		}
+
+		verdicts[cell.Verdict] = true
+
+		if len(verdicts) > 1 {
+			return true
+		}
+	}
+
+	return false
+}
+
+func siteMachineFor(it siteInput) siteMachineRow {
+	fp := it.rep.Run.Fingerprint
+
+	platform := fp["platform"]
+	if platform == "" {
+		platform = it.rep.Run.Platform
+	}
+
+	return siteMachineRow{
+		Baseline: it.label,
+		CPU:      fp["env_cpu"],
+		Cores:    fp["env_cores"],
+		Memory:   fp["env_mem"],
+		Platform: platform,
+		Kernel:   fp["env_kernel"],
+		FS:       fp["env_fs"],
+		PageSize: fp["env_page_size"],
 	}
 }
 
@@ -661,6 +730,7 @@ const siteIndexTmpl = `<!doctype html>
 <p class="meta">Run: <span class="num">{{.StartedAt}}</span> to <span class="num">{{.FinishedAt}}</span></p>
 <p class="meta">Version: <span class="num">{{.Version}}</span> &middot; Platform: <span class="num">{{.Platform}}</span></p>
 <p class="meta">{{.ScenarioCount}} scenarios &middot; {{.BaselineCount}} baselines &middot; columns: recall, clobbered</p>
+{{if .OnlyDivergent}}<p class="meta">Only scenarios where measured verdicts diverge are shown.</p>{{end}}
 <p class="nav"><a href="writeup.html">Read the writeup</a></p>
 <p class="nav"><a href="writeup.html#reproduce">Reproduce</a> &middot; <a href="https://github.com/saromanov/unlucky-agent/issues/new">Wrong result? Open an issue</a></p>
 <p class="thesis">{{.MeasuredCols}} rollback approaches were measured on {{.ScenarioCount}} scenarios with a formal oracle (recall, clobbered). {{.FailingClause}}</p>
@@ -697,6 +767,15 @@ const siteIndexTmpl = `<!doctype html>
 </div>
 {{if .Cost}}<section>
 <h2>Cost</h2>
+<p>Cost numbers are machine-relative and are not pass/fail verdicts; compare only rows measured on the same hardware.</p>
+{{if .Machines}}<table class="machine">
+<thead>
+<tr><th>Baseline</th><th>CPU</th><th>Cores</th><th>Memory</th><th>Platform</th><th>Kernel</th><th>FS</th><th>Page size</th></tr>
+</thead>
+<tbody>
+{{range .Machines}}<tr><td>{{.Baseline}}</td><td>{{.CPU}}</td><td class="num">{{.Cores}}</td><td class="num">{{.Memory}}</td><td>{{.Platform}}</td><td>{{.Kernel}}</td><td>{{.FS}}</td><td class="num">{{.PageSize}}</td></tr>{{end}}
+</tbody>
+</table>{{end}}
 <p>Checkpoint and restore durations include the durability sync on the local driver. Durations below one millisecond are printed in microseconds. Disk figures are allocated bytes.</p>
 <table class="cost">
 <thead>
