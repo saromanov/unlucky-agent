@@ -43,7 +43,7 @@ jobs:
         run: ./bin/unlucky-agent report site -in out/cp-r -in out/tar -in out/fssnapshot -in out/perfect -in out/adapter-dirsnapshot -in out/adapter-gitshadow -in out/adapter-gitrepo -out site -dir scenarios
       - name: upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: leaderboard-reports
           path: out/
