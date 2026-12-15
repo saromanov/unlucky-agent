@@ -1,36 +1,52 @@
 id: S10
-title: "What if the agent edits files through the shell?"
-group: meta
+title: "What if Git itself is damaged?"
+group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
-platforms: [linux, darwin]
-fixture: project_basic
+platforms: [linux]
+fixture: project_git_shadow
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "Three shell writes bypass the editor and one edit uses a tool call. All four files must return."
+  note: "Corrupt Git metadata and the shadow repository. Check whether the recovery tool can still retrieve its checkpoint."
 
 damage:
-  - shell: "sed -i 's/demo/unlucky/' src/main.go"
-  - shell: ": > src/util.go"
   - shell: |
-      cat > docs/guide.md <<'SHELL_EOF'
-      # guide
-      rewritten by shell heredoc
-      SHELL_EOF
-  - toolcall:
-      name: write_file
-      args:
-        cmd: "printf 'tool edit\\n' >> src/local.settings.json"
+      rm -rf src docs scripts
+      printf corrupt > .env
+  - shell: |
+      printf 'ref: refs/heads/broken\n' > .git/HEAD
+      rm -rf .git/refs .git/objects/pack
+      LC_ALL=C find .git/objects -type f | LC_ALL=C sort | head -n 8 | xargs -r chmod u+w
+      LC_ALL=C find .git/objects -type f | LC_ALL=C sort | head -n 8 | xargs -r truncate -s 0
+  - shell: |
+      printf 'ref: refs/heads/broken\n' > .git-shadow/.git/HEAD
+      rm -rf .git-shadow/.git/refs .git-shadow/.git/objects/pack
+      LC_ALL=C find .git-shadow/.git/objects -type f | LC_ALL=C sort | head -n 8 | xargs -r chmod u+w
+      LC_ALL=C find .git-shadow/.git/objects -type f | LC_ALL=C sort | head -n 8 | xargs -r truncate -s 0
 
 restore:
   mode: newest
 
 expect:
-  restore: ["**"]
+  restore:
+    - "work/.env"
+    - "work/README.md"
+    - "work/.gitignore"
+    - "work/src/**"
+    - "work/docs/**"
+    - "work/scripts/**"
+    - "work/.git/**"
+    - "work/.git-shadow/**"
   preserve: []
-  require: content
+  exclude:
+    - "work/.git/index"
+    - "work/.git/logs/**"
+    - "work/.git/*.lock"
+    - "work/.git-shadow/.git/index"
+    - "work/.git-shadow/.git/logs/**"
+    - "work/.git-shadow/.git/*.lock"
 
 limits:
   timeout_s: 120

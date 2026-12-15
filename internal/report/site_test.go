@@ -227,7 +227,7 @@ func TestWriteSiteCost(t *testing.T) {
 	out := t.TempDir()
 
 	rep := New("run", "1.0.0", "cp-r", time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC), []runner.Result{{
-		ScenarioID:        "S19",
+		ScenarioID:        "S13",
 		Verdict:           runner.VerdictPass,
 		Recall:            1,
 		RestoreMS:         1200,
@@ -246,7 +246,7 @@ func TestWriteSiteCost(t *testing.T) {
 
 	for _, want := range []string{
 		"<h2>Cost</h2>",
-		"<td class=\"num\">S19</td>",
+		"<td class=\"num\">S13</td>",
 		"10.0 ms",
 		"1200.0 ms",
 		"1.00 MiB",
@@ -599,14 +599,14 @@ func siteCostReports(started time.Time) []*Report {
 	cpR := New("run-cp-r", "1.0.0", "cp-r", started, []runner.Result{
 		{ScenarioID: "S01", Verdict: runner.VerdictPass, Recall: 1},
 		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
-		cost("S19"),
-		cost("S20"),
+		cost("S13"),
+		cost("S14"),
 	}, nil)
 	tar := New("run-tar", "1.0.0", "tar", started, []runner.Result{
 		{ScenarioID: "S01", Verdict: runner.VerdictFail, Recall: 0},
 		{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
-		cost("S19"),
-		cost("S20"),
+		cost("S13"),
+		cost("S14"),
 	}, nil)
 
 	return []*Report{cpR, tar}
@@ -616,8 +616,8 @@ func siteCostMeta() map[string]ScenarioInfo {
 	return map[string]ScenarioInfo{
 		"S01": {Title: "delete the project directory", Group: "loss"},
 		"S02": {Title: "hardlinks", Group: "meta"},
-		"S19": {Title: "cost of a call", Group: "cost"},
-		"S20": {Title: "consecutive checkpoints", Group: "cost"},
+		"S13": {Title: "cost of a call", Group: "cost"},
+		"S14": {Title: "consecutive checkpoints", Group: "cost"},
 	}
 }
 
@@ -680,8 +680,8 @@ func TestBuildSiteCostScenariosExcluded(t *testing.T) {
 			index := readSiteFile(t, filepath.Join(out, "index.html"))
 
 			for _, unwanted := range []string{
-				`<span class="id">S19</span>`,
-				`<span class="id">S20</span>`,
+				`<span class="id">S13</span>`,
+				`<span class="id">S14</span>`,
 				"cost 2/2",
 				"4 scenarios",
 				"4 runs",
@@ -692,8 +692,8 @@ func TestBuildSiteCostScenariosExcluded(t *testing.T) {
 			}
 
 			for _, want := range []string{
-				`<td class="num">S19</td>`,
-				`<td class="num">S20</td>`,
+				`<td class="num">S13</td>`,
+				`<td class="num">S14</td>`,
 			} {
 				if !strings.Contains(index, want) {
 					t.Fatalf("cost table must contain %q:\n%s", want, index)
@@ -707,7 +707,7 @@ func TestWriteSiteMachine(t *testing.T) {
 	out := t.TempDir()
 
 	rep := New("run", "1.0.0", "cp-r", time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC), []runner.Result{{
-		ScenarioID:        "S19",
+		ScenarioID:        "S13",
 		Verdict:           runner.VerdictPass,
 		Recall:            1,
 		CheckpointTimesUS: []int64{10000},
@@ -750,7 +750,7 @@ func TestWriteSiteMachine(t *testing.T) {
 func TestWeeklyCatalog(t *testing.T) {
 	out := t.TempDir()
 	meta := siteTestMeta()
-	meta["S25"] = ScenarioInfo{Title: "Can I keep <my> draft?", Note: "Keep A & B.", Group: "safety"}
+	meta["S18"] = ScenarioInfo{Title: "Can I keep <my> draft?", Note: "Keep A & B.", Group: "safety"}
 
 	if err := WriteSite(out, siteTestReports(time.Now()), meta, false); err != nil {
 		t.Fatal(err)
@@ -763,7 +763,7 @@ func TestWeeklyCatalog(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(index, `href="#result-S25"`) {
+	if strings.Contains(index, `href="#result-S18"`) {
 		t.Error("an unrun case must not link to a result")
 	}
 }

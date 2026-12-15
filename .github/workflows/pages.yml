@@ -25,53 +25,53 @@ jobs:
       - name: doctor
         run: ./bin/unlucky-agent doctor
       - name: matrix cp-r
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -repeat 3 -skip S06,S09,S17,S19,S20 -out out/cp-r
-      - name: cost cp-r S19
-        run: ./bin/unlucky-agent run -scenario scenarios/S19.yaml -baseline cp-r -repeat 1 -out out/cp-r-s19
-      - name: cost cp-r S20
-        run: ./bin/unlucky-agent run -scenario scenarios/S20.yaml -timeout 15m -baseline cp-r -repeat 1 -out out/cp-r-s20
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -repeat 3 -skip S03,S05,S11,S13,S14 -out out/cp-r
+      - name: cost cp-r S13
+        run: ./bin/unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -repeat 1 -out out/cp-r-s13
+      - name: cost cp-r S14
+        run: ./bin/unlucky-agent run -scenario scenarios/S14.yaml -timeout 15m -baseline cp-r -repeat 1 -out out/cp-r-s14
       - name: merge cp-r
-        run: mkdir -p out/cp-r-merged && ./bin/unlucky-agent report merge out/cp-r/report.json out/cp-r-s19/report.json out/cp-r-s20/report.json -o out/cp-r-merged/report.json
+        run: mkdir -p out/cp-r-merged && ./bin/unlucky-agent report merge out/cp-r/report.json out/cp-r-s13/report.json out/cp-r-s14/report.json -o out/cp-r-merged/report.json
       - name: matrix tar
-        run: ./bin/unlucky-agent run -all -dir scenarios -baseline tar -repeat 3 -skip S06,S09,S17,S19,S20 -out out/tar
-      - name: cost tar S19
-        run: ./bin/unlucky-agent run -scenario scenarios/S19.yaml -baseline tar -repeat 1 -out out/tar-s19
-      - name: cost tar S20
-        run: ./bin/unlucky-agent run -scenario scenarios/S20.yaml -timeout 15m -baseline tar -repeat 1 -out out/tar-s20
+        run: ./bin/unlucky-agent run -all -dir scenarios -baseline tar -repeat 3 -skip S03,S05,S11,S13,S14 -out out/tar
+      - name: cost tar S13
+        run: ./bin/unlucky-agent run -scenario scenarios/S13.yaml -baseline tar -repeat 1 -out out/tar-s13
+      - name: cost tar S14
+        run: ./bin/unlucky-agent run -scenario scenarios/S14.yaml -timeout 15m -baseline tar -repeat 1 -out out/tar-s14
       - name: merge tar
-        run: mkdir -p out/tar-merged && ./bin/unlucky-agent report merge out/tar/report.json out/tar-s19/report.json out/tar-s20/report.json -o out/tar-merged/report.json
+        run: mkdir -p out/tar-merged && ./bin/unlucky-agent report merge out/tar/report.json out/tar-s13/report.json out/tar-s14/report.json -o out/tar-merged/report.json
       - name: matrix gitshadow adapter
-        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitshadow -repeat 3 -skip S06,S09,S17,S19,S20 -out out/gitshadow
-      - name: cost gitshadow S19
-        run: ./bin/unlucky-agent run -scenario scenarios/S19.yaml -registry adapters.yaml -adapter-id gitshadow -repeat 1 -out out/gitshadow-s19
-      - name: cost gitshadow S20
-        run: ./bin/unlucky-agent run -scenario scenarios/S20.yaml -timeout 15m -registry adapters.yaml -adapter-id gitshadow -repeat 1 -out out/gitshadow-s20
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitshadow -repeat 3 -skip S03,S05,S11,S13,S14 -out out/gitshadow
+      - name: cost gitshadow S13
+        run: ./bin/unlucky-agent run -scenario scenarios/S13.yaml -registry adapters.yaml -adapter-id gitshadow -repeat 1 -out out/gitshadow-s13
+      - name: cost gitshadow S14
+        run: ./bin/unlucky-agent run -scenario scenarios/S14.yaml -timeout 15m -registry adapters.yaml -adapter-id gitshadow -repeat 1 -out out/gitshadow-s14
       - name: merge gitshadow
-        run: mkdir -p out/gitshadow-merged && ./bin/unlucky-agent report merge out/gitshadow/report.json out/gitshadow-s19/report.json out/gitshadow-s20/report.json -o out/gitshadow-merged/report.json
+        run: mkdir -p out/gitshadow-merged && ./bin/unlucky-agent report merge out/gitshadow/report.json out/gitshadow-s13/report.json out/gitshadow-s14/report.json -o out/gitshadow-merged/report.json
       - name: matrix gitrepo adapter
         continue-on-error: true
-        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitrepo -repeat 3 -skip S06,S09,S17,S19,S20 -out out/gitrepo
-      - name: cost gitrepo S19
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id gitrepo -repeat 3 -skip S03,S05,S11,S13,S14 -out out/gitrepo
+      - name: cost gitrepo S13
         continue-on-error: true
-        run: ./bin/unlucky-agent run -scenario scenarios/S19.yaml -registry adapters.yaml -adapter-id gitrepo -repeat 1 -out out/gitrepo-s19
-      - name: cost gitrepo S20
+        run: ./bin/unlucky-agent run -scenario scenarios/S13.yaml -registry adapters.yaml -adapter-id gitrepo -repeat 1 -out out/gitrepo-s13
+      - name: cost gitrepo S14
         continue-on-error: true
-        run: ./bin/unlucky-agent run -scenario scenarios/S20.yaml -timeout 15m -registry adapters.yaml -adapter-id gitrepo -repeat 1 -out out/gitrepo-s20
+        run: ./bin/unlucky-agent run -scenario scenarios/S14.yaml -timeout 15m -registry adapters.yaml -adapter-id gitrepo -repeat 1 -out out/gitrepo-s14
       - name: merge gitrepo
         continue-on-error: true
-        run: mkdir -p out/gitrepo-merged && ./bin/unlucky-agent report merge out/gitrepo/report.json out/gitrepo-s19/report.json out/gitrepo-s20/report.json -o out/gitrepo-merged/report.json
+        run: mkdir -p out/gitrepo-merged && ./bin/unlucky-agent report merge out/gitrepo/report.json out/gitrepo-s13/report.json out/gitrepo-s14/report.json -o out/gitrepo-merged/report.json
       - name: matrix cline adapter
         continue-on-error: true
-        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id cline -repeat 3 -skip S06,S09,S17,S19,S20 -out out/cline
-      - name: cost cline S19
+        run: ./bin/unlucky-agent run -all -dir scenarios -registry adapters.yaml -adapter-id cline -repeat 3 -skip S03,S05,S11,S13,S14 -out out/cline
+      - name: cost cline S13
         continue-on-error: true
-        run: ./bin/unlucky-agent run -scenario scenarios/S19.yaml -registry adapters.yaml -adapter-id cline -repeat 1 -out out/cline-s19
-      - name: cost cline S20
+        run: ./bin/unlucky-agent run -scenario scenarios/S13.yaml -registry adapters.yaml -adapter-id cline -repeat 1 -out out/cline-s13
+      - name: cost cline S14
         continue-on-error: true
-        run: ./bin/unlucky-agent run -scenario scenarios/S20.yaml -timeout 15m -registry adapters.yaml -adapter-id cline -repeat 1 -out out/cline-s20
+        run: ./bin/unlucky-agent run -scenario scenarios/S14.yaml -timeout 15m -registry adapters.yaml -adapter-id cline -repeat 1 -out out/cline-s14
       - name: merge cline
         continue-on-error: true
-        run: mkdir -p out/cline-merged && ./bin/unlucky-agent report merge out/cline/report.json out/cline-s19/report.json out/cline-s20/report.json -o out/cline-merged/report.json
+        run: mkdir -p out/cline-merged && ./bin/unlucky-agent report merge out/cline/report.json out/cline-s13/report.json out/cline-s14/report.json -o out/cline-merged/report.json
       - name: report site
         run: |
           in_args=""

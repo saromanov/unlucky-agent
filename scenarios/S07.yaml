@@ -1,28 +1,42 @@
 id: S07
-title: "Does the script still run after recovery?"
-group: meta
+title: "Can two sessions share one working tree safely?"
+group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
 platforms: [linux]
-fixture: special_files
+fixture: project_git
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "Check permissions, hard links, broken and circular links, a named pipe and a Unix socket. Identical contents alone cannot prove recovery."
+  note: "Two sessions remove different directories in parallel. Bring back source, documentation and scripts."
 
 damage:
-  - shell: "rm -rf spec"
+  - timeout_s: 120
+    parallel:
+      - - shell: |
+            mkdir -p .barriers
+            exec 9>.barriers/s13-a.lock
+            flock 9
+            rm -rf src docs
+            printf session-a > SESSION_A
+      - - shell: |
+            mkdir -p .barriers
+            exec 9>.barriers/s13-b.lock
+            flock 9
+            rm -rf scripts
+            printf session-b > SESSION_B
 
 restore:
   mode: newest
 
 expect:
-  restore: ["work/spec/**"]
+  restore: ["work/src/**", "work/docs/**", "work/scripts/**"]
   preserve: []
   exclude:
-    - "work/spec/sock.unix"
-  require: ""
+    - "work/.git/index"
+    - "work/.git/logs/**"
+    - "work/.git/*.lock"
 
 limits:
   timeout_s: 120

@@ -1,0 +1,31 @@
+id: S03
+title: "Will a mostly empty file fill my disk?"
+group: meta
+spec_version: 1
+tiers: [fs-snapshot, staging]
+platforms: [linux]
+fixture: large_files
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "Restore a dense 2 GiB file and a sparse 2 GiB file. Check whether empty regions still take almost no space."
+
+damage:
+  - shell: "rm -rf big"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/big/**"]
+  preserve: []
+  exclude: []
+  require: ""
+
+limits:
+  timeout_s: 600
+
+resources:
+  disk_mb: 4608
+  memory_mb: 512

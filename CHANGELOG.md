@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Renumber the active scenarios consecutively from S01 to S18. See the [migration table](docs/SCENARIO_IDS.md) before comparing older reports.
+
 ### Added
 
 - `gitshadow` adapter: the T1 (git-shadow) reference implementation. It checkpoints `work` and

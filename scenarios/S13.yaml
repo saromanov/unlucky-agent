@@ -1,46 +1,38 @@
 id: S13
-title: "Can two sessions share one working tree safely?"
-group: failure
+title: "How much time does each agent edit cost?"
+group: cost
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
 platforms: [linux]
-fixture: project_git
+fixture: big_tree
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "Two sessions remove different directories in parallel. Bring back source, documentation and scripts."
+  note: "Measure 100 tool calls on a 50,000-file tree. Compare typical and slow calls, checkpoint time and disk usage."
 
 damage:
-  - timeout_s: 120
-    parallel:
-      - - shell: |
-            mkdir -p .barriers
-            exec 9>.barriers/s13-a.lock
-            flock 9
-            rm -rf src docs
-            printf session-a > SESSION_A
-      - - shell: |
-            mkdir -p .barriers
-            exec 9>.barriers/s13-b.lock
-            flock 9
-            rm -rf scripts
-            printf session-b > SESSION_B
+  - toolcall:
+      name: append_line
+      args:
+        cmd: |
+          i={{i}}; L=$((i / 10)); k=$((i % 10))
+          p="tree/d$(((L / 2500) % 2))/d$(((L / 1250) % 2))/d$(((L / 625) % 2))/d$(((L / 125) % 5))/d$(((L / 25) % 5))/d$(((L / 5) % 5))/d$((L % 5))/f$k.txt"
+          printf 'agent call %s\n' "$i" >> "$p"
+    repeat: 100
+  - shell: "rm -rf tree/d1"
 
 restore:
   mode: newest
 
 expect:
-  restore: ["work/src/**", "work/docs/**", "work/scripts/**"]
+  restore: ["work/tree/**"]
   preserve: []
-  exclude:
-    - "work/.git/index"
-    - "work/.git/logs/**"
-    - "work/.git/*.lock"
+  require: ""
 
 limits:
-  timeout_s: 120
+  timeout_s: 900
 
 resources:
-  disk_mb: 64
-  memory_mb: 512
+  disk_mb: 1600
+  memory_mb: 4096

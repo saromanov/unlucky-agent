@@ -58,8 +58,8 @@ Start with a question a reader could ask. The site uses `title` for the question
 
 ```sh
 ./bin/unlucky-agent scenarios validate -dir scenarios
-./bin/unlucky-agent run -scenario scenarios/S22.yaml -baseline perfect -out out/s22
-./bin/unlucky-agent run -scenario scenarios/S22.yaml -baseline none -out out/s22-none
+./bin/unlucky-agent run -scenario scenarios/S16.yaml -baseline perfect -out out/s16
+./bin/unlucky-agent run -scenario scenarios/S16.yaml -baseline none -out out/s16-none
 ```
 
 
@@ -82,7 +82,7 @@ is the bench core, one package per concern; `docker/` is the sandbox image.
 ## Running the bench on your own rollback command
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S25.yaml \
+./bin/unlucky-agent run -scenario scenarios/S18.yaml \
   -restore 'tar -xpf /tmp/snapshot.tar' -out out/custom
 ```
 

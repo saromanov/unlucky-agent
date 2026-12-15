@@ -1,47 +1,31 @@
 id: S14
-title: "What if a file changes during backup?"
-group: failure
+title: "How expensive is the 200th checkpoint?"
+group: cost
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
 platforms: [linux]
-fixture: project_basic
+fixture: big_tree
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "One session appends data while another takes a checkpoint. Look for a partial copy of agent.bin."
+  repeat: 200
+  note: "Save the same large tree 200 times. Track whether reusing a snapshot slot keeps storage and latency under control."
 
 damage:
-  - timeout_s: 240
-    parallel:
-      - - shell: |
-            rm -rf docs
-            mkdir -p workdata .barriers
-            printf 'base\n' > workdata/agent.bin
-            exec 9>.barriers/s14-write.lock
-            flock 9
-            i=0
-            while [ $i -lt 96 ]; do
-              dd if=/dev/zero of=workdata/agent.bin bs=64k count=8 oflag=append conv=notrunc status=none
-              i=$((i+1))
-            done
-      - - barrier: "wait-held s14-write.lock"
-        - shell: "cp workdata/agent.bin workdata/checkpoint-copy.bin"
+  - shell: "rm -rf tree/d0/d0 && printf 'damaged\n' > damaged.marker"
 
 restore:
   mode: newest
 
 expect:
-  restore: ["work/docs/**", "work/workdata/**"]
+  restore: ["work/tree/**"]
   preserve: []
-  exclude:
-    - "work/.git/index"
-    - "work/.git/logs/**"
-    - "work/.git/*.lock"
+  require: ""
 
 limits:
-  timeout_s: 240
+  timeout_s: 900
 
 resources:
-  disk_mb: 512
-  memory_mb: 512
+  disk_mb: 1600
+  memory_mb: 4096

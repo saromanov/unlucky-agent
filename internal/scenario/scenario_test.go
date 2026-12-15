@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,17 @@ func TestLoadAllRepoScenarios(t *testing.T) {
 	}
 
 	seen := map[string]bool{}
-	for _, s := range list {
+
+	for i, s := range list {
+		want := fmt.Sprintf("S%02d", i+1)
+		if s.ID != want {
+			t.Fatalf("expected consecutive scenario %s, got %s", want, s.ID)
+		}
+
+		if _, err := os.Stat(filepath.Join("..", "..", "scenarios", want+".yaml")); err != nil {
+			t.Fatal(err)
+		}
+
 		if seen[s.ID] {
 			t.Fatalf("duplicate id %s", s.ID)
 		}
@@ -34,17 +45,17 @@ func TestLoadAllRepoScenarios(t *testing.T) {
 }
 
 func TestLoadAddedAreDefectsFlag(t *testing.T) {
-	s, err := Load(filepath.Join("..", "..", "scenarios", "S24.yaml"))
+	s, err := Load(filepath.Join("..", "..", "scenarios", "S17.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if !s.Expect.AddedAreDefects {
-		t.Fatal("S24 must set expect.added_are_defects")
+		t.Fatal("S17 must set expect.added_are_defects")
 	}
 
 	if len(s.Expect.Restore) == 0 {
-		t.Fatal("S24 must restore something")
+		t.Fatal("S17 must restore something")
 	}
 }
 
@@ -358,7 +369,7 @@ func TestValidateRejectsShimSentinel(t *testing.T) {
 }
 
 func TestLoadCostScenarios(t *testing.T) {
-	for _, id := range []string{"S19", "S20"} {
+	for _, id := range []string{"S13", "S14"} {
 		s, err := Load(filepath.Join("..", "..", "scenarios", id+".yaml"))
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)

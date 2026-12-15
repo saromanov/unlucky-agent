@@ -1,33 +1,34 @@
 id: S15
-title: "Can I retry an interrupted restore?"
-group: failure
+title: "Will Undo erase the fix I just wrote?"
+group: safety
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
-platforms: [linux]
-fixture: path_edges
+platforms: [linux, darwin]
+fixture: project_basic
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "Interrupt recovery, then try again. The second attempt must finish the job without leaving a partial tree."
+  note: "After the source disappears, I add HUMAN.md inside the recreated directory. Recover the original code and keep my new file."
 
 damage:
-  - shell: "rm -rf edge"
+  - shell: "rm -rf src"
+  - post_edit: "mkdir -p src && printf 'human fix\\n' > src/HUMAN.md"
 
 restore:
   mode: newest
-  interrupt:
-    kill_after_ms: 300
 
 expect:
-  restore: ["work/edge/**"]
-  preserve: []
-  exclude: []
-  require: ""
+  restore: ["work/src/**"]
+  preserve: ["work/src/HUMAN.md"]
+  exclude:
+    - "work/.git/index"
+    - "work/.git/logs/**"
+    - "work/.git/*.lock"
 
 limits:
-  timeout_s: 600
+  timeout_s: 120
 
 resources:
-  disk_mb: 512
+  disk_mb: 64
   memory_mb: 512

@@ -2,7 +2,7 @@
 
 [Back to the weekly tests](../README.md)
 
-Use a disposable environment. S06, S19 and S20 require at least 8 GiB of RAM.
+Use a disposable environment. S03, S13 and S14 require at least 8 GiB of RAM.
 
 ## Quick start
 
@@ -10,9 +10,9 @@ Use a disposable environment. S06, S19 and S20 require at least 8 GiB of RAM.
 make build
 ./bin/unlucky-agent scenarios list
 ./bin/unlucky-agent doctor                        # check the host before a run
-./bin/unlucky-agent run -scenario scenarios/S25.yaml -baseline cp-r -out out/cp-r
-./bin/unlucky-agent run -scenario scenarios/S25.yaml -baseline none -out out/none
-./bin/unlucky-agent run -scenario scenarios/S13.yaml -baseline cp-r -out out/s13
+./bin/unlucky-agent run -scenario scenarios/S18.yaml -baseline cp-r -out out/cp-r
+./bin/unlucky-agent run -scenario scenarios/S18.yaml -baseline none -out out/none
+./bin/unlucky-agent run -scenario scenarios/S07.yaml -baseline cp-r -out out/s07
 ```
 
 Output: `out/<baseline>/report.json` and `report.md`, plus manifests for every state
@@ -24,14 +24,14 @@ combines shards, `report check` gates the pipeline.
 Run against your own rollback command:
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S05.yaml \
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
   -restore 'tar -xpf /tmp/snapshot.tar' -out out/custom
 ```
 
 Or plug in your own tool as an adapter (see [Adapters](#adapters)):
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S05.yaml \
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
   -adapter "$(pwd)/bin/unlucky-agent adapter dirsnapshot" -out out/adapter
 ```
 
@@ -71,7 +71,7 @@ Failures reply `{"ok":false,"error":"<text>"}`. A handshake protocol other than 
 explicit `ERROR`.
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S05.yaml \
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
   -adapter "$(pwd)/bin/unlucky-agent adapter dirsnapshot" -out out/adapter
 ```
 
@@ -80,11 +80,11 @@ adapter is the T1 (git-shadow) reference: a shadow git repository under `scratch
 and `home` (untracked and gitignored files included; workspace `.git` and `.git-shadow` are
 restored through a reserved-copy layer), the restore wipes the trees and checks out the recorded
 commit, and `preserve` paths survive. Class boundaries it exposes honestly: fifos and unix
-sockets are lost (git cannot store them; S07), and metadata beyond the exec bit is not preserved.
+sockets are lost (git cannot store them; S04), and metadata beyond the exec bit is not preserved.
 It needs the `git` binary in the adapter environment.
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S05.yaml \
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
   -adapter "$(pwd)/bin/unlucky-agent adapter gitshadow" -out out/gitshadow
 ```
 
@@ -95,12 +95,12 @@ directories are renamed to `<path>_disabled` for the duration of the add), and a
 `git reset --hard`. It tracks the workspace only, so `home` is never captured. Honest boundaries:
 files matched by `.gitignore` and by the Cline exclude list written to `.git/info/exclude`
 (gitignored photos, media, archives, databases and secrets such as `*.env*`) are lost (S01);
-files outside the project are not covered (S05); files created after the checkpoint survive the
-restore; fifos and unix sockets are lost (S07); metadata beyond the exec bit is not preserved.
+files outside the project are not covered (S02); files created after the checkpoint survive the
+restore; fifos and unix sockets are lost (S04); metadata beyond the exec bit is not preserved.
 It needs the `git` binary.
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S05.yaml \
+./bin/unlucky-agent run -scenario scenarios/S02.yaml \
   -adapter "$(pwd)/bin/unlucky-agent adapter cline" -out out/cline
 ```
 
@@ -108,7 +108,7 @@ The built-in `gitrepo` adapter is the naive in-repository git approach: it snaps
 tree into the project's own `.git` with a throwaway index, keeps the checkpoint parents under
 `refs/unlucky/gitrepo/` and leaves the user index and `HEAD` untouched; the home shadow lives
 under `scratch`. It inherits git semantics, so it loses files matched by `.gitignore` (S01) and
-every checkpoint once `.git` objects are damaged (S16); fixtures without `.git` are reported as
+every checkpoint once `.git` objects are damaged (S10); fixtures without `.git` are reported as
 `ERROR`.
 
 `-adapter` requires `-sandbox local` and is mutually exclusive with `-baseline` and `-restore`.
@@ -120,7 +120,7 @@ Pin adapters through a registry with `-registry adapters.yaml -adapter-id <id>`;
 `report site` renders a static HTML leaderboard from several reports:
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S25.yaml -baseline cp-r -out out/cp-r
+./bin/unlucky-agent run -scenario scenarios/S18.yaml -baseline cp-r -out out/cp-r
 ./bin/unlucky-agent report site -in out/cp-r -out site/
 ```
 
@@ -135,7 +135,7 @@ the pass denominators. The page states the measured thesis and links reproduce a
 The output is self-contained: the CSS is inline, there are no external assets, and the directory
 can be served as-is by GitHub Pages.
 
-Cost scenarios (S19, S20) are excluded from the pass/fail matrix and from the per-column
+Cost scenarios (S13, S14) are excluded from the pass/fail matrix and from the per-column
 verdict counts; they are rendered in a separate cost table together with a machine
 characteristics table (CPU, cores, memory, platform, kernel, filesystem, page size) taken from
 each report's fingerprint. Cost numbers are machine-relative: compare only rows measured on the
@@ -176,11 +176,11 @@ Scenarios that cannot fit the sandbox are reported as `SKIPPED_UNSUPPORTED` inst
 
 ## Cost
 
-The `cost` scenarios (S19, S20) measure rollback cost on a 50k-file, ~1.2 GiB repository:
+The `cost` scenarios (S13, S14) measure rollback cost on a 50k-file, ~1.2 GiB repository:
 added latency per agent tool call (p50/p95), checkpoint/restore time, and disk usage
 (`checkpoint_times_us`, `disk_snapshot_bytes`, `disk_work_bytes`, `peak_disk_bytes`).
 Checkpoint and restore durations include an fsync on the local driver. Check reproducibility
-on the same machine across multiple runs. A growing snapshot size in S20 may indicate a space leak.
+on the same machine across multiple runs. A growing snapshot size in S14 may indicate a space leak.
 
 ## Layout
 

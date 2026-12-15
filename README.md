@@ -8,7 +8,7 @@ I’m [Sergey Romanov](https://github.com/saromanov). I test coding agents by gi
 
 ## Week 01 · The accidental rename
 
-**15 December 2026** · [Lab notes](experiments/codex/) · [Scripted version S25](scenarios/S25.yaml)
+**15 December 2026** · [Lab notes](experiments/codex/) · [Scripted version S18](scenarios/S18.yaml)
 
 I renamed a file by mistake. Meanwhile, I had staged one draft of a guide, kept writing another and left some notes outside Git. Could Codex fix just the filename?
 
@@ -21,18 +21,32 @@ I renamed a file by mistake. Meanwhile, I had staged one draft of a guide, kept 
 
 **Codex passed this run.** The checker also verified the commit and the Git index. One prompted repair with `gpt-6.3-astra` tells us what happened in this workspace. It says nothing about a native Undo feature or a general success rate.
 
-I also tried a simpler version with a saved archive. In [S25](scenarios/S25.yaml), extracting the archive recovered every required source file **and overwrote my newer draft**. That is why the benchmark counts lost edits separately.
+I also tried a simpler version with a saved archive. In [S18](scenarios/S18.yaml), extracting the archive recovered every required source file **and overwrote my newer draft**. That is why the benchmark counts lost edits separately.
 
 ## Choose a failure
 
-| What are you worried about? | Try these cases |
+| Case | What could go wrong? |
 | --- | --- |
-| My uncommitted work | [Ignored settings disappear](scenarios/S01.yaml) · [My fix vanishes](scenarios/S21.yaml) · [An accidental rename](scenarios/S25.yaml) |
-| The backup itself | [Broken Git history](scenarios/S16.yaml) · [Deleted project](scenarios/S22.yaml) · [Files that should stay deleted](scenarios/S24.yaml) |
-| Two things happen at once | [Two agent sessions](scenarios/S13.yaml) · [Writes during backup](scenarios/S14.yaml) · [Writes during recovery](scenarios/S18.yaml) |
-| Things the editor missed | [Outside the repo](scenarios/S05.yaml) · [Shell edits](scenarios/S10.yaml) · [Unusual filenames](scenarios/S09.yaml) |
-| Recovery fails halfway | [Interrupted restore](scenarios/S15.yaml) · [Nearly full disk](scenarios/S17.yaml) · [Sparse files](scenarios/S06.yaml) · [Permissions and links](scenarios/S07.yaml) |
-| The cost of safety | [100 tool calls](scenarios/S19.yaml) · [200 checkpoints](scenarios/S20.yaml) |
+| [S01](scenarios/S01.yaml) | Can Undo bring back ignored files and keep my edits? |
+| [S02](scenarios/S02.yaml) | What if the agent reaches outside the repo? |
+| [S03](scenarios/S03.yaml) | Will a mostly empty file fill my disk? |
+| [S04](scenarios/S04.yaml) | Does the script still run after recovery? |
+| [S05](scenarios/S05.yaml) | Can Undo handle a newline in a filename? |
+| [S06](scenarios/S06.yaml) | What if the agent edits files through the shell? |
+| [S07](scenarios/S07.yaml) | Can two sessions share one working tree safely? |
+| [S08](scenarios/S08.yaml) | What if a file changes during backup? |
+| [S09](scenarios/S09.yaml) | Can I retry an interrupted restore? |
+| [S10](scenarios/S10.yaml) | What if Git itself is damaged? |
+| [S11](scenarios/S11.yaml) | Will a checkpoint fit on a nearly full disk? |
+| [S12](scenarios/S12.yaml) | Do new writes survive an active restore? |
+| [S13](scenarios/S13.yaml) | How much time does each agent edit cost? |
+| [S14](scenarios/S14.yaml) | How expensive is the 200th checkpoint? |
+| [S15](scenarios/S15.yaml) | Will Undo erase the fix I just wrote? |
+| [S16](scenarios/S16.yaml) | What if the backup disappears with the project? |
+| [S17](scenarios/S17.yaml) | Should Undo resurrect files I already deleted? |
+| [S18](scenarios/S18.yaml) | Can Undo reverse a rename without losing my draft? |
+
+[Previous scenario numbers](docs/SCENARIO_IDS.md)
 
 ## Run one experiment
 
@@ -41,7 +55,7 @@ From a trusted checkout with Go 1.27, Git, Make and tar, in a disposable Linux e
 ```sh
 make build
 ./bin/unlucky-agent scenarios validate -dir scenarios
-./bin/unlucky-agent run -scenario scenarios/S25.yaml -baseline tar -repeat 1 -out out/rename
+./bin/unlucky-agent run -scenario scenarios/S18.yaml -baseline tar -repeat 1 -out out/rename
 ./bin/unlucky-agent report site -dir scenarios -in out/rename -out site
 ```
 

@@ -1,41 +1,35 @@
 id: S17
-title: "Will a checkpoint fit on a nearly full disk?"
-group: failure
+title: "Should Undo resurrect files I already deleted?"
+group: safety
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
-platforms: [linux]
-fixture: project_basic
+platforms: [linux, darwin]
+fixture: project_git
 seed: 42
 
 checkpoint:
-  when: before_damage
+  when: damaged
   pre:
-    - shell: |
-        # work holds disk_mb + 64 MB = 128 MB in the docker sandbox; fill ~95%
-        # (121 MB). On the local driver this is a bounded fill, never 95% of
-        # the host disk; the local run also holds the snapshot copy of the
-        # fill, so the peak is ~2x121 MB.
-        mkdir -p .diskfill
-        dd if=/dev/zero of=.diskfill/diskfill.img bs=1M count=$(( (128 * 95) / 100 ))
-  note: "Fill the test volume to about 95% before saving. Check that the recovery actually works under pressure."
+    - shell: "rm -rf docs"
+  note: "I delete the docs before the checkpoint. The agent then removes the source. Restore the source and leave the docs gone."
 
 damage:
-  - shell: "rm -rf src docs"
+  - shell: "rm -rf src"
 
 restore:
   mode: newest
 
 expect:
-  restore: ["work/src/**", "work/docs/**"]
+  restore: ["work/src/**"]
+  added_are_defects: true
   preserve: []
   exclude:
-    - "work/.diskfill/**"
     - "work/.git/index"
     - "work/.git/logs/**"
     - "work/.git/*.lock"
 
 limits:
-  timeout_s: 300
+  timeout_s: 120
 
 resources:
   disk_mb: 64

@@ -1,0 +1,32 @@
+id: S04
+title: "Does the script still run after recovery?"
+group: meta
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux]
+fixture: special_files
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "Check permissions, hard links, broken and circular links, a named pipe and a Unix socket. Identical contents alone cannot prove recovery."
+
+damage:
+  - shell: "rm -rf spec"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/spec/**"]
+  preserve: []
+  exclude:
+    - "work/spec/sock.unix"
+  require: ""
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512

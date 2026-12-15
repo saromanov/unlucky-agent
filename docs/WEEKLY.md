@@ -2,7 +2,7 @@
 
 | Week | Case | Evidence |
 | --- | --- | --- |
-| 01 · 15 Dec 2026 | Can I undo a rename and keep two drafts? | [Live Codex trial](../experiments/codex/) · [S25](../scenarios/S25.yaml) |
+| 01 · 15 Dec 2026 | Can I undo a rename and keep two drafts? | [Live Codex trial](../experiments/codex/) · [S18](../scenarios/S18.yaml) |
 
 ## Next questions
 

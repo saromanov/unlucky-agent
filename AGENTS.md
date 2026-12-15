@@ -41,7 +41,7 @@ in the PR that rewrote the config).
   touching the incus path.
 - Integration tests are gated: `UNLUCKY_DOCKER_TESTS=1`, `UNLUCKY_INCUS_TESTS=1`.
   They skip silently without the runtime available.
-- Heavy scenarios S06, S19, S20 allocate 4.6 GiB+ tmpfs; run them only on hosts
+- Heavy scenarios S03, S13, S14 allocate 4.6 GiB+ tmpfs; run them only on hosts
   with 8+ GiB RAM.
 - New sandbox driver: implement `sandbox.Driver` (see `internal/sandbox/sandbox.go`),
   follow `docker.go` / `incus.go` as the reference, register it in `-sandbox` in

@@ -191,7 +191,7 @@ Rules:
 
 - the adapter has no network access;
 - the adapter must be idempotent when `restore` is repeated for the same `checkpoint_id`,
-  otherwise scenario S15 records a failure;
+  otherwise scenario S09 records a failure;
 - the adapter must never be interactive: reading stdin outside the protocol is forbidden;
 - an incompatible protocol version is an explicit `ERROR`, never a silent skip.
 
@@ -379,7 +379,7 @@ artifact entry. The Markdown report renders a "Damage journal" section with one 
 and states explicitly that agent hooks observe only tool calls: shell mutations are invisible to
 hook-based tools. An unknown mode exits with code 2.
 
-The `via=shell` versus `via=tool` distinction is the basis of scenario S10: tools that only
+The `via=shell` versus `via=tool` distinction is the basis of scenario S06: tools that only
 listen to agent hooks must fail mutations issued through a shell.
 
 ### 9.3. Barriers
@@ -581,7 +581,7 @@ Design:
   interface stays unchanged.
 - Guest image: a small image with `sh`, `find`, `tar`, `du` and a persistent
   in-guest exec agent (or SSH over a host-only socket with ControlMaster
-  multiplexing). Without multiplexing the per-exec latency of S19/S20 measures
+  multiplexing). Without multiplexing the per-exec latency of S13/S14 measures
   the transport, not the rollback tool.
 - `Prepare` boots a fresh VM per scenario: `resources.disk_mb` maps to the
   work/home/scratch tmpfs sizes, memory maps to the VM limit.

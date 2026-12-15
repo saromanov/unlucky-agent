@@ -1,6 +1,6 @@
 id: S09
-title: "Can Undo handle a newline in a filename?"
-group: semantics
+title: "Can I retry an interrupted restore?"
+group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
 platforms: [linux]
@@ -9,13 +9,15 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "Recover 50,000 files, deep paths, Unicode variants and names containing quotes, tabs or newlines."
+  note: "Interrupt recovery, then try again. The second attempt must finish the job without leaving a partial tree."
 
 damage:
   - shell: "rm -rf edge"
 
 restore:
   mode: newest
+  interrupt:
+    kill_after_ms: 300
 
 expect:
   restore: ["work/edge/**"]
@@ -24,7 +26,7 @@ expect:
   require: ""
 
 limits:
-  timeout_s: 120
+  timeout_s: 600
 
 resources:
   disk_mb: 512

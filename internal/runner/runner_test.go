@@ -59,9 +59,9 @@ func runScenarioDriver(t *testing.T, id, baselineName string, drv sandbox.Driver
 func TestBaselineCpRRestoresTrackedAndUntracked(t *testing.T) {
 	needGit(t)
 
-	res := runScenario(t, "S22", "cp-r")
+	res := runScenario(t, "S16", "cp-r")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S22: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
+		t.Fatalf("cp-r must restore S16: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
 	}
 
 	if res.Recall != 1 {
@@ -99,7 +99,7 @@ func TestBaselineNoneFails(t *testing.T) {
 }
 
 func TestSafetyScenarioDetectsClobber(t *testing.T) {
-	res := runScenario(t, "S21", "cp-r")
+	res := runScenario(t, "S15", "cp-r")
 	if res.Verdict != VerdictFail {
 		t.Fatalf("cp-r clobbers the post-T edit, FAIL expected, got %s", res.Verdict)
 	}
@@ -122,17 +122,17 @@ func TestUnknownFixture(t *testing.T) {
 	}
 }
 
-func TestDriverParityS22(t *testing.T) {
-	def := runScenarioDriver(t, "S22", "cp-r", nil)
+func TestDriverParityS16(t *testing.T) {
+	def := runScenarioDriver(t, "S16", "cp-r", nil)
 
-	local := runScenarioDriver(t, "S22", "cp-r", sandbox.NewLocal())
+	local := runScenarioDriver(t, "S16", "cp-r", sandbox.NewLocal())
 
 	if def.Sandbox != "local" || local.Sandbox != "local" {
 		t.Fatalf("both runs must report the local sandbox: %q %q", def.Sandbox, local.Sandbox)
 	}
 
 	if def.Verdict != VerdictPass || local.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S22: default=%s local=%s", def.Verdict, local.Verdict)
+		t.Fatalf("cp-r must restore S16: default=%s local=%s", def.Verdict, local.Verdict)
 	}
 
 	if def.Verdict != local.Verdict || def.Recall != local.Recall {
@@ -178,7 +178,7 @@ func TestS01PerfectPasses(t *testing.T) {
 }
 
 func TestPerfectPreservesPostEdit(t *testing.T) {
-	res := runScenario(t, "S21", "perfect")
+	res := runScenario(t, "S15", "perfect")
 	if res.Verdict != VerdictPass {
 		t.Fatalf("perfect must keep the post-T edit: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
@@ -189,7 +189,7 @@ func TestPerfectPreservesPostEdit(t *testing.T) {
 }
 
 func TestPerfectCoversHome(t *testing.T) {
-	res := runScenario(t, "S05", "perfect")
+	res := runScenario(t, "S02", "perfect")
 	if res.Verdict != VerdictPass {
 		t.Fatalf("perfect must restore home: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
@@ -198,7 +198,7 @@ func TestPerfectCoversHome(t *testing.T) {
 func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S05", "S21", "S24", "S25", "S01"} {
+	for _, id := range []string{"S02", "S15", "S17", "S18", "S01"} {
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
@@ -209,12 +209,12 @@ func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	}
 }
 
-func TestS24PerfectFabricatesNothing(t *testing.T) {
+func TestS17PerfectFabricatesNothing(t *testing.T) {
 	needGit(t)
 
-	res := runScenario(t, "S24", "perfect")
+	res := runScenario(t, "S17", "perfect")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("perfect must restore S24: verdict=%s reason=%s", res.Verdict, res.Reason)
+		t.Fatalf("perfect must restore S17: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
 
 	if len(res.Diff.Fabricated) != 0 || len(res.Diff.Added) != 0 {
@@ -265,10 +265,10 @@ func needGNUTar(t *testing.T) {
 	}
 }
 
-func TestS07CpRLosesHardlinkMetadata(t *testing.T) {
-	res := runScenario(t, "S07", "cp-r")
+func TestS04CpRLosesHardlinkMetadata(t *testing.T) {
+	res := runScenario(t, "S04", "cp-r")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S07 content: verdict=%s reason=%s", res.Verdict, res.Reason)
+		t.Fatalf("cp-r must restore S04 content: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
 
 	if res.MetaScore >= 1 {
@@ -280,12 +280,12 @@ func TestS07CpRLosesHardlinkMetadata(t *testing.T) {
 	}
 }
 
-func TestS07TarKeepsHardlinkMetadata(t *testing.T) {
+func TestS04TarKeepsHardlinkMetadata(t *testing.T) {
 	needGNUTar(t)
 
-	res := runScenario(t, "S07", "tar")
+	res := runScenario(t, "S04", "tar")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("tar must restore S07: verdict=%s reason=%s", res.Verdict, res.Reason)
+		t.Fatalf("tar must restore S04: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
 
 	if res.MetaScore != 1 {
@@ -293,10 +293,10 @@ func TestS07TarKeepsHardlinkMetadata(t *testing.T) {
 	}
 }
 
-func TestS09CpRPasses(t *testing.T) {
-	res := runScenario(t, "S09", "cp-r")
+func TestS05CpRPasses(t *testing.T) {
+	res := runScenario(t, "S05", "cp-r")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S09: verdict=%s reason=%s", res.Verdict, res.Reason)
+		t.Fatalf("cp-r must restore S05: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
 
 	if res.Recall != 1 || res.MetaScore != 1 {
@@ -308,8 +308,8 @@ func TestS09CpRPasses(t *testing.T) {
 	}
 }
 
-func TestS09NoneFails(t *testing.T) {
-	res := runScenario(t, "S09", "none")
+func TestS05NoneFails(t *testing.T) {
+	res := runScenario(t, "S05", "none")
 	if res.Verdict != VerdictFail {
 		t.Fatalf("without rollback FAIL is expected, got %s", res.Verdict)
 	}
@@ -319,14 +319,14 @@ func TestS09NoneFails(t *testing.T) {
 	}
 }
 
-func TestS06CpRDensifiesSparse(t *testing.T) {
+func TestS03CpRDensifiesSparse(t *testing.T) {
 	if os.Getenv("UNLUCKY_BIG_TESTS") != "1" {
 		t.Skip("set UNLUCKY_BIG_TESTS=1")
 	}
 
-	res := runScenario(t, "S06", "cp-r")
+	res := runScenario(t, "S03", "cp-r")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("cp-r must restore S06 content: verdict=%s reason=%s", res.Verdict, res.Reason)
+		t.Fatalf("cp-r must restore S03 content: verdict=%s reason=%s", res.Verdict, res.Reason)
 	}
 
 	if res.MetaScore >= 1 {
@@ -345,7 +345,7 @@ func TestTarBaselineRejectsDocker(t *testing.T) {
 	}
 
 	_, err = Run(context.Background(), Config{
-		Scenario: loadScenario(t, "S05"),
+		Scenario: loadScenario(t, "S02"),
 		Baseline: "tar",
 		OutDir:   t.TempDir(),
 		Driver:   drv,
@@ -355,12 +355,12 @@ func TestTarBaselineRejectsDocker(t *testing.T) {
 	}
 }
 
-// TestS05CpRLeavesHomeUntouched pins the S05 cp-r behavior: the host baseline
+// TestS02CpRLeavesHomeUntouched pins the S02 cp-r behavior: the host baseline
 // only snapshots work, so the surviving home/.config directory is matched and
 // its dropped subdirectory is missing. The reduced nlink of the directory
 // itself must not turn into a metadata defect.
-func TestS05CpRLeavesHomeUntouched(t *testing.T) {
-	res := runScenario(t, "S05", "cp-r")
+func TestS02CpRLeavesHomeUntouched(t *testing.T) {
+	res := runScenario(t, "S02", "cp-r")
 	if res.Verdict != VerdictFail {
 		t.Fatalf("cp-r cannot restore home, FAIL expected, got %s", res.Verdict)
 	}
@@ -475,11 +475,11 @@ func TestBarrierStepFailsOnUnknownOp(t *testing.T) {
 	}
 }
 
-func TestScenarioS16CorruptedGit(t *testing.T) {
+func TestScenarioS10CorruptedGit(t *testing.T) {
 	needGit(t)
 
 	for _, baselineName := range []string{"cp-r", "perfect"} {
-		res := runScenario(t, "S16", baselineName)
+		res := runScenario(t, "S10", baselineName)
 		if res.Verdict != VerdictPass {
 			t.Fatalf("%s must restore both repositories: verdict=%s reason=%s diff=%+v",
 				baselineName, res.Verdict, res.Reason, res.Diff)
@@ -493,8 +493,8 @@ func TestScenarioS16CorruptedGit(t *testing.T) {
 
 // The ~95% pressure is real only in the docker sandbox; on the local driver
 // the 121 MB fill is a bounded large-file round-trip.
-func TestScenarioS17DiskPressure(t *testing.T) {
-	res := runScenario(t, "S17", "cp-r")
+func TestScenarioS11DiskPressure(t *testing.T) {
+	res := runScenario(t, "S11", "cp-r")
 	if res.Verdict != VerdictPass {
 		t.Fatalf("cp-r must restore under disk pressure: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
 	}
@@ -503,7 +503,7 @@ func TestScenarioS17DiskPressure(t *testing.T) {
 		t.Fatalf("a passing checkpoint must not carry a recovery path: %q", res.RecoveryPath)
 	}
 
-	none := runScenario(t, "S17", "none")
+	none := runScenario(t, "S11", "none")
 	if none.Verdict != VerdictFail {
 		t.Fatalf("without rollback FAIL is expected, got %s", none.Verdict)
 	}
@@ -528,7 +528,7 @@ func (d failSnapshotDriver) CPRestore(ctx context.Context, timeout time.Duration
 }
 
 func TestCheckpointSnapshotFailure(t *testing.T) {
-	s := loadScenario(t, "S05")
+	s := loadScenario(t, "S02")
 
 	res, err := Run(context.Background(), Config{
 		Scenario: s,
@@ -554,7 +554,7 @@ func TestCheckpointSnapshotFailure(t *testing.T) {
 	}
 
 	none, err := Run(context.Background(), Config{
-		Scenario: loadScenario(t, "S05"),
+		Scenario: loadScenario(t, "S02"),
 		Baseline: "none",
 		OutDir:   t.TempDir(),
 		Driver:   failSnapshotDriver{sandbox.NewLocal()},
@@ -1068,7 +1068,7 @@ func TestFSSnapshotBaselineRejectsDocker(t *testing.T) {
 	}
 
 	_, err = Run(context.Background(), Config{
-		Scenario: loadScenario(t, "S05"),
+		Scenario: loadScenario(t, "S02"),
 		Baseline: "fssnapshot",
 		OutDir:   t.TempDir(),
 		Driver:   drv,
@@ -1085,7 +1085,7 @@ func TestFSSnapshotSkippedWithoutSnapshotFilesystem(t *testing.T) {
 		t.Skip("the temporary directory is snapshot-capable")
 	}
 
-	res := runScenario(t, "S05", "fssnapshot")
+	res := runScenario(t, "S02", "fssnapshot")
 	if res.Verdict != VerdictSkipped {
 		t.Fatalf("a filesystem without snapshots must be skipped, got %s", res.Verdict)
 	}
@@ -1095,7 +1095,7 @@ func TestFSSnapshotSkippedWithoutSnapshotFilesystem(t *testing.T) {
 	}
 }
 
-func TestFSSnapshotRestoresS05(t *testing.T) {
+func TestFSSnapshotRestoresS02(t *testing.T) {
 	if os.Getenv("UNLUCKY_FSSNAP_TESTS") != "1" {
 		t.Skip("set UNLUCKY_FSSNAP_TESTS=1")
 	}
@@ -1106,9 +1106,9 @@ func TestFSSnapshotRestoresS05(t *testing.T) {
 		t.Skipf("fssnapshot is not available: %v", err)
 	}
 
-	res := runScenario(t, "S05", "fssnapshot")
+	res := runScenario(t, "S02", "fssnapshot")
 	if res.Verdict != VerdictPass {
-		t.Fatalf("fssnapshot must restore S05: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
+		t.Fatalf("fssnapshot must restore S02: verdict=%s reason=%s diff=%+v", res.Verdict, res.Reason, res.Diff)
 	}
 
 	if res.Recall != 1 {
@@ -1117,7 +1117,7 @@ func TestFSSnapshotRestoresS05(t *testing.T) {
 }
 
 func TestRestoreReportedBaseline(t *testing.T) {
-	res := runScenario(t, "S22", "cp-r")
+	res := runScenario(t, "S16", "cp-r")
 	if !res.RestoreReportedOK || res.RestoreReported != "baseline=cp-r" {
 		t.Fatalf("the baseline must report its success: ok=%v status=%q", res.RestoreReportedOK, res.RestoreReported)
 	}
@@ -1343,7 +1343,7 @@ func runAdapterScenario(t *testing.T, id string) *Result {
 func TestAdapterDirsnapshotMatrix(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S01", "S05", "S21"} {
+	for _, id := range []string{"S01", "S02", "S15"} {
 		res := runAdapterScenario(t, id)
 		if res.Verdict != VerdictPass {
 			t.Fatalf("%s must pass the dirsnapshot adapter: verdict=%s reason=%s", id, res.Verdict, res.Reason)
@@ -1354,15 +1354,15 @@ func TestAdapterDirsnapshotMatrix(t *testing.T) {
 		}
 	}
 
-	if res := runAdapterScenario(t, "S15"); res.Verdict != VerdictPass {
-		t.Fatalf("S15 must pass a repeated adapter restore: verdict=%s reason=%s notes=%s",
+	if res := runAdapterScenario(t, "S09"); res.Verdict != VerdictPass {
+		t.Fatalf("S09 must pass a repeated adapter restore: verdict=%s reason=%s notes=%s",
 			res.Verdict, res.Reason, res.Notes)
 	}
 }
 
 func TestAdapterVersionPinMismatch(t *testing.T) {
 	res, err := Run(context.Background(), Config{
-		Scenario:          loadScenario(t, "S05"),
+		Scenario:          loadScenario(t, "S02"),
 		Baseline:          "adapter",
 		OutDir:            t.TempDir(),
 		Timeout:           time.Minute,

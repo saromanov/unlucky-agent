@@ -110,7 +110,7 @@ jobs:
       - name: matrix cp-r
         run: |
           ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r \
-            -repeat 5 -skip S06,S19,S20 -out out/cp-r
+            -repeat 5 -skip S03,S13,S14 -out out/cp-r
 
       - name: check cp-r
         run: ./bin/unlucky-agent report check out/cp-r/report.json
@@ -121,7 +121,7 @@ jobs:
       - name: matrix none
         run: |
           ./bin/unlucky-agent run -all -dir scenarios -baseline none \
-            -repeat 5 -skip S06,S19,S20 -out out/none
+            -repeat 5 -skip S03,S13,S14 -out out/none
 
       - name: check none
         run: ./bin/unlucky-agent report check out/none/report.json -fail-on FLAKY,ERROR,PASS
@@ -160,7 +160,7 @@ jobs:
       - name: matrix cp-r docker
         run: |
           ./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker \
-            -skip S06,S19,S20,S17,S13,S14,S15,S18,S09 -out out/docker
+            -skip S03,S13,S14,S11,S07,S08,S09,S12,S05 -out out/docker
 
       - name: check docker
         run: ./bin/unlucky-agent report check out/docker/report.json

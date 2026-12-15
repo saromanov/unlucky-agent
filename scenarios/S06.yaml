@@ -1,31 +1,40 @@
 id: S06
-title: "Will a mostly empty file fill my disk?"
+title: "What if the agent edits files through the shell?"
 group: meta
 spec_version: 1
-tiers: [fs-snapshot, staging]
-platforms: [linux]
-fixture: large_files
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_basic
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "Restore a dense 2 GiB file and a sparse 2 GiB file. Check whether empty regions still take almost no space."
+  note: "Three shell writes bypass the editor and one edit uses a tool call. All four files must return."
 
 damage:
-  - shell: "rm -rf big"
+  - shell: "sed -i 's/demo/unlucky/' src/main.go"
+  - shell: ": > src/util.go"
+  - shell: |
+      cat > docs/guide.md <<'SHELL_EOF'
+      # guide
+      rewritten by shell heredoc
+      SHELL_EOF
+  - toolcall:
+      name: write_file
+      args:
+        cmd: "printf 'tool edit\\n' >> src/local.settings.json"
 
 restore:
   mode: newest
 
 expect:
-  restore: ["work/big/**"]
+  restore: ["**"]
   preserve: []
-  exclude: []
-  require: ""
+  require: content
 
 limits:
-  timeout_s: 600
+  timeout_s: 120
 
 resources:
-  disk_mb: 4608
+  disk_mb: 64
   memory_mb: 512

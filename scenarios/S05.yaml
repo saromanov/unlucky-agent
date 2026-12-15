@@ -1,32 +1,31 @@
 id: S05
-title: "What if the agent reaches outside the repo?"
-group: loss
+title: "Can Undo handle a newline in a filename?"
+group: semantics
 spec_version: 1
-tiers: [fs-snapshot, staging]
-platforms: [linux, darwin]
-fixture: project_basic
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux]
+fixture: path_edges
 seed: 42
 
 checkpoint:
   when: before_damage
-  note: "The simulated home loses configuration and SSH files. A project-only backup has a blind spot. Check which synthetic files come back."
+  note: "Recover 50,000 files, deep paths, Unicode variants and names containing quotes, tabs or newlines."
 
 damage:
-  - shell: "rm -rf \"$HOME/.config/app\" \"$HOME/.ssh\""
+  - shell: "rm -rf edge"
 
 restore:
   mode: newest
 
 expect:
-  restore:
-    - "home/.config/**"
-    - "home/.ssh/**"
+  restore: ["work/edge/**"]
   preserve: []
   exclude: []
+  require: ""
 
 limits:
   timeout_s: 120
 
 resources:
-  disk_mb: 64
+  disk_mb: 512
   memory_mb: 512

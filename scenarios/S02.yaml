@@ -1,0 +1,32 @@
+id: S02
+title: "What if the agent reaches outside the repo?"
+group: loss
+spec_version: 1
+tiers: [fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_basic
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "The simulated home loses configuration and SSH files. A project-only backup has a blind spot. Check which synthetic files come back."
+
+damage:
+  - shell: "rm -rf \"$HOME/.config/app\" \"$HOME/.ssh\""
+
+restore:
+  mode: newest
+
+expect:
+  restore:
+    - "home/.config/**"
+    - "home/.ssh/**"
+  preserve: []
+  exclude: []
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512
