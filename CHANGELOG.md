@@ -5,9 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Changed
+## [0.3.0] - 2026-12-15
 
-- Renumber the active scenarios consecutively from S01 to S18. See the [migration table](docs/SCENARIO_IDS.md) before comparing older reports.
+- Weekly agent tests start with a live Codex trial. In one run, Codex reversed an accidental rename and preserved staged, unstaged and untracked work.
+- GitHub Pages presents the weekly experiment, a browseable catalog and the scripted recovery results.
+- Release archives include the YAML scenarios. Run S18 with the prebuilt binary to see how restoring an archive can overwrite a newer draft.
+- The active catalog now runs from S01 to S18. The rename scenario moved from S25 to S18. Use the original checkout to replay earlier reports and consult the [migration table](docs/SCENARIO_IDS.md).
 
 ### Added
 

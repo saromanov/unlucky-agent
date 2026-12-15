@@ -19,6 +19,13 @@ builds:
     ldflags:
       - -s -w -X main.version={{ .Version }}
 
+archives:
+  - formats: [tar.gz]
+    files:
+      - README.md
+      - LICENSE
+      - scenarios/*.yaml
+
 checksum:
   name_template: checksums.txt
   algorithm: sha256

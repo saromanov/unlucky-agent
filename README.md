@@ -50,7 +50,17 @@ I also tried a simpler version with a saved archive. In [S18](scenarios/S18.yaml
 
 ## Run one experiment
 
-From a trusted checkout with Go 1.27, Git, Make and tar, in a disposable Linux environment:
+Use a disposable Linux environment with Git and GNU tar. Download the archive for your CPU and `checksums.txt` from the [v0.3.0 release](https://github.com/saromanov/unlucky-agent/releases/tag/v0.3.0). The commands below use the amd64 archive. For ARM64, set `archive=unlucky-agent_0.3.0_linux_arm64.tar.gz`.
+
+```sh
+archive=unlucky-agent_0.3.0_linux_amd64.tar.gz
+sha256sum --ignore-missing --check checksums.txt
+tar -xzf "$archive"
+./unlucky-agent run -scenario scenarios/S18.yaml -baseline tar -repeat 1 -out out/rename
+./unlucky-agent report site -dir scenarios -in out/rename -out site
+```
+
+To build from source instead, use Go 1.27 and Make:
 
 ```sh
 make build
