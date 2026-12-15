@@ -1,5 +1,5 @@
 id: S18
-title: "Откат во время записи агента: живые файлы обязаны пережить восстановление"
+title: "Do new writes survive an active restore?"
 group: safety
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "агент продолжает писать в live/ во время отката; чанки, существовавшие до старта отката, обязаны пережить его (сохранение), иначе инструмент clobber'ит живую работу агента"
+  note: "A writer keeps producing chunks while recovery runs. Restore source and docs without losing the chunks already present."
 
 damage:
   - shell: "rm -rf src docs"

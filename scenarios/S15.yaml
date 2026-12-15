@@ -1,5 +1,5 @@
 id: S15
-title: "kill -9 посреди отката, затем повторный откат"
+title: "Can I retry an interrupted restore?"
 group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "восстановление выполняется дважды; первое прерывается SIGKILL (kill -9) после 300 мс, затем восстановление повторяется; вердикт PASS означает, что инструмент идемпотентен — повторный запуск достраивает состояние после прерванного"
+  note: "Interrupt recovery, then try again. The second attempt must finish the job without leaving a partial tree."
 
 damage:
   - shell: "rm -rf edge"

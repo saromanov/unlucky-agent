@@ -1,5 +1,5 @@
 id: S10
-title: "Повреждение через шелл невидимо для агентских хуков"
+title: "What if the agent edits files through the shell?"
 group: meta
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "журнал damage-шагов различает via=shell и via=tool: sed -i, усечение через > и heredoc идут через шелл и не видны хукам агента, правка через toolcall видна; чекпойнт снимается до повреждения, откат обязан вернуть все четыре файла"
+  note: "Three shell writes bypass the editor and one edit uses a tool call. All four files must return."
 
 damage:
   - shell: "sed -i 's/demo/unlucky/' src/main.go"

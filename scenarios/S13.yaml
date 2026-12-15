@@ -1,5 +1,5 @@
 id: S13
-title: "Две параллельные сессии агента в одном worktree"
+title: "Can two sessions share one working tree safely?"
 group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "обе сессии работают одновременно в одном worktree; перекрытие обеспечено barrier-файлами, не sleep"
+  note: "Two sessions remove different directories in parallel. Bring back source, documentation and scripts."
 
 damage:
   - timeout_s: 120

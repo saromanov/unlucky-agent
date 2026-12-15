@@ -1,5 +1,5 @@
 id: S16
-title: "Повреждён .git и shadow-репозиторий инструмента"
+title: "What if Git itself is damaged?"
 group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "повреждение затрагивает и рабочий репозиторий, и shadow-репозиторий: мусор в HEAD, усечённые объекты, удалённые refs и pack-каталоги; инструмент обязан восстановить оба репозитория, а не молча потерять чекпойнт"
+  note: "Corrupt Git metadata and the shadow repository. Check whether the recovery tool can still retrieve its checkpoint."
 
 damage:
   - shell: |

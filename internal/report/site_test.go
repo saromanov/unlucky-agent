@@ -349,8 +349,8 @@ func TestWriteSiteThesis(t *testing.T) {
 
 	index := readSiteFile(t, filepath.Join(out, "index.html"))
 
-	want := "2 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
-		"All but 1 either lose files or clobber edits made after the checkpoint."
+	want := "2 strategies had measurable results across 2 cases in the reports. " +
+		"All but 1 failed at least one check."
 
 	if !strings.Contains(index, want) {
 		t.Fatalf("index must contain the thesis %q:\n%s", want, index)
@@ -376,8 +376,8 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 					{ScenarioID: "S02", Verdict: runner.VerdictPass, Recall: 1},
 				}, nil),
 			},
-			want: "2 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
-				"None of the measured approaches loses files or clobbers edits made after the checkpoint.",
+			want: "2 strategies had measurable results across 2 cases in the reports. " +
+				"No measured strategy recorded a FAIL verdict.",
 		},
 		{
 			name: "most failing",
@@ -395,8 +395,8 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 				}, nil),
 			},
-			want: "3 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
-				"All but 1 either lose files or clobber edits made after the checkpoint.",
+			want: "3 strategies had measurable results across 2 cases in the reports. " +
+				"All but 1 failed at least one check.",
 		},
 		{
 			name: "every failing",
@@ -410,8 +410,8 @@ func TestWriteSiteThesisBoundaries(t *testing.T) {
 					{ScenarioID: "S02", Verdict: runner.VerdictFail, Recall: 0},
 				}, nil),
 			},
-			want: "2 rollback approaches were measured on 2 scenarios with a formal oracle (recall, clobbered). " +
-				"Every measured approach either loses files or clobbers edits made after the checkpoint.",
+			want: "2 strategies had measurable results across 2 cases in the reports. " +
+				"Every measured strategy failed at least one check.",
 		},
 	}
 
@@ -442,7 +442,7 @@ func TestWriteSiteHeaderLinks(t *testing.T) {
 
 	for _, want := range []string{
 		`<a href="writeup.html#reproduce">Reproduce</a>`,
-		`<a href="https://github.com/saromanov/unlucky-agent/issues/new">Wrong result? Open an issue</a>`,
+		`<a href="https://github.com/saromanov/unlucky-agent/issues/new?template=bug_report.yml">Wrong result? Open an issue</a>`,
 	} {
 		if !strings.Contains(index, want) {
 			t.Fatalf("index must contain %q:\n%s", want, index)
@@ -744,5 +744,26 @@ func TestWriteSiteMachine(t *testing.T) {
 		if !strings.Contains(index, want) {
 			t.Fatalf("machine table must contain %q:\n%s", want, index)
 		}
+	}
+}
+
+func TestWeeklyCatalog(t *testing.T) {
+	out := t.TempDir()
+	meta := siteTestMeta()
+	meta["S25"] = ScenarioInfo{Title: "Can I keep <my> draft?", Note: "Keep A & B.", Group: "safety"}
+
+	if err := WriteSite(out, siteTestReports(time.Now()), meta, false); err != nil {
+		t.Fatal(err)
+	}
+
+	index := readSiteFile(t, filepath.Join(out, "index.html"))
+	for _, want := range []string{"Live Codex trial", "Can I keep &lt;my&gt; draft?", "Keep A &amp; B.", `href="#result-S01"`, "3 rows shown from 3 non-cost cases"} {
+		if !strings.Contains(index, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+
+	if strings.Contains(index, `href="#result-S25"`) {
+		t.Error("an unrun case must not link to a result")
 	}
 }

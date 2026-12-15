@@ -15,6 +15,7 @@ import (
 )
 
 type ScenarioInfo struct {
+	Note  string
 	Title string
 	Group string
 }
@@ -85,7 +86,17 @@ type siteMachineRow struct {
 	PageSize string
 }
 
+type siteCase struct {
+	ScenarioInfo
+
+	ID      string
+	Visible bool
+}
+
 type siteData struct {
+	Catalog       []siteCase
+	Weekly        bool
+	TotalCases    int
 	Title         string
 	Baselines     string
 	StartedAt     string
@@ -148,7 +159,7 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 	}
 
 	data := &siteData{
-		Title:         "unlucky-agent leaderboard",
+		Title:         "Unlucky Agent — Weekly agent tests by Sergey Romanov",
 		BaselineCount: len(items),
 		OnlyDivergent: onlyDivergent,
 	}
@@ -181,7 +192,11 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 	data.Version = strings.Join(sortedKeys(versions), ", ")
 	data.Platform = strings.Join(sortedKeys(platforms), ", ")
 
-	for _, id := range siteScenarioIDs(items, meta) {
+	ids := siteScenarioIDs(items, meta)
+	data.TotalCases = len(ids)
+	visible := map[string]bool{}
+
+	for _, id := range ids {
 		info := meta[id]
 		row := siteRow{ID: id, Title: info.Title, Group: info.Group}
 
@@ -197,10 +212,19 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 			continue
 		}
 
+		visible[id] = true
+
 		data.Rows = append(data.Rows, row)
 	}
 
 	data.ScenarioCount = len(data.Rows)
+	_, data.Weekly = meta["S25"]
+
+	for id, info := range meta {
+		data.Catalog = append(data.Catalog, siteCase{ID: id, ScenarioInfo: info, Visible: visible[id]})
+	}
+
+	sort.Slice(data.Catalog, func(i, j int) bool { return data.Catalog[i].ID < data.Catalog[j].ID })
 
 	for _, it := range items {
 		for _, row := range costRows(it.rep) {
@@ -232,11 +256,11 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 
 	switch data.FailingCols {
 	case 0:
-		data.FailingClause = "None of the measured approaches loses files or clobbers edits made after the checkpoint."
+		data.FailingClause = "No measured strategy recorded a FAIL verdict."
 	case data.MeasuredCols:
-		data.FailingClause = "Every measured approach either loses files or clobbers edits made after the checkpoint."
+		data.FailingClause = "Every measured strategy failed at least one check."
 	default:
-		data.FailingClause = fmt.Sprintf("All but %d either lose files or clobber edits made after the checkpoint.", data.MeasuredCols-data.FailingCols)
+		data.FailingClause = fmt.Sprintf("All but %d failed at least one check.", data.MeasuredCols-data.FailingCols)
 	}
 
 	return data, nil
@@ -712,6 +736,78 @@ thead th{background:#f6f8fa}
 li{margin:0 0 6px}
 pre{background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;padding:12px 14px;overflow-x:auto}
 pre code{font-size:13px}
+:root{--ink:#17231f;--accent:#fe572c;--rule:#c9ccc2;--paper:#f8f8f1}
+body{background:var(--paper);color:var(--ink);font:16px/1.55 Arial,Helvetica,sans-serif}
+main{max-width:1220px;padding:0 5% 80px}
+a{color:inherit;text-decoration:underline;text-underline-offset:4px}
+a:hover{color:#ae330f}
+nav,.brand{display:flex;align-items:center;gap:12px}
+nav{gap:26px;padding:22px 0;border-bottom:1px solid var(--ink);font-size:14px;font-weight:bold}
+nav a,.cta{text-decoration:none}
+.brand{margin-right:auto;font-size:21px;letter-spacing:-1px}
+.brand i{font: bold 28px/36px Arial;text-align:center;width:36px;background:var(--accent);border-radius:9px}
+small,.receipt,.tag,.catalog span{font: bold 12px/1.5 ui-monospace,monospace;letter-spacing:.06em}
+small{text-transform:uppercase;display:block}
+.hero,.week{display:grid;grid-template-columns:1.28fr 1fr;gap:5%;align-items:center}
+.hero{padding:60px 0}
+h1,h2{letter-spacing:-.055em;line-height:1.02;text-wrap:balance}
+h1{font-size:clamp(48px,5.6vw,80px);margin:22px 0}
+em{color:#cd3b14;font-family:Georgia,serif}
+.hero p{max-width:505px;font-size:19px;color:#42524a;margin-bottom:28px}
+.cta,.textlink{display:inline-block;font-weight:bold;font-size:15px}
+.cta{padding:13px 20px;background:var(--ink);color:white;border-radius:7px;margin-right:15px}
+.cta:hover{background:#324e42;color:white}
+.art{position:relative;display:grid;place-items:center;min-height:330px;background:radial-gradient(#bac1b9 1px,transparent 1.4px) 0 0/16px 16px}
+.paper{position:absolute;width:185px;height:228px;border:2px solid;border-radius:10px;background:#ffdd71;box-shadow:5px 6px var(--ink);transform:rotate(-13deg) translate(-26px,-8px)}
+.front{display:flex;flex-direction:column;justify-content:center;align-items:center;background:var(--accent);transform:rotate(9deg) translateX(14px)}
+.front b{font: bold 132px/.9 Arial}
+.front strong{font:bold 46px/1 Arial;letter-spacing:-3px}
+.front span{font:10px monospace;border-top:1px solid;margin-top:12px;padding-top:6px}
+.tag{position:absolute;bottom:12%;right:7%;background:#c9f39d;border:2px solid;border-radius:30px;padding:9px 16px;transform:rotate(-7deg);font-size:16px;box-shadow:3px 4px}
+.week{background:var(--ink);color:white;padding:4%;border-radius:18px}
+.week small,.receipt b{color:#c9f39d}
+h2{font-size:clamp(32px,4vw,50px);margin:15px 0 20px}
+.week p{color:#d7e2db;max-width:480px}
+.week a{font-weight:bold;font-size:14px}
+.receipt{border:1px solid #53675c;border-radius:10px;padding:22px;background:#20322b;letter-spacing:0;font-size:14px}
+.receipt p{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #46594e;padding:10px 0;margin:0}
+.receipt div,.aside{font:14px/1.5 Arial;margin-top:16px}
+.receipt div{color:#c6d3cc}
+.aside{color:#4d5b54}
+#cases,#results,article{padding-top:56px}
+.catalog{display:grid;grid-template-columns:repeat(2,1fr);column-gap:32px;margin:26px 0}
+.catalog details{border-top:1px solid var(--rule);padding:16px 0}
+.catalog summary{display:flex;gap:12px;cursor:pointer;font-weight:bold;line-height:1.35}
+.catalog summary:after{content:'+';margin-left:auto}
+.catalog details[open] summary:after{content:'−'}
+.catalog span{color:#ae330f}
+.catalog p{margin:12px 0}
+.catalog details:target,tr:target td{background:#fff0c1!important}
+.pitch{padding:20px;background:#e6ecd9;border-radius:10px}
+.legend{margin-top:22px;background:#fff;border-color:var(--rule);font-size:14px}
+.board-scroll{background:white}
+.board td.scenario{width:205px;min-width:175px;font-weight:bold}
+.scenario a{display:block;font-size:13px;text-decoration:none}
+.cellbody summary .num{margin-left:7px}
+details.cellbody summary:after{content:' ⌄'}
+.cost,.machine,article table{display:block;overflow:auto;background:white;font-size:14px}
+article{max-width:800px;margin:auto}
+article h1{font-size:clamp(40px,6vw,66px)}
+article h2{font-size:30px;margin-top:36px}
+@media(max-width:760px){
+main{padding:0 18px 48px}
+nav{flex-wrap:wrap;gap:14px;padding:16px 0}
+.brand{width:100%}
+.hero,.week,.catalog{grid-template-columns:1fr;gap:0}
+.hero{padding:36px 0}
+.hero p{font-size:17px}
+.art{display:none}
+.week{padding:24px 18px}
+.receipt{margin-top:22px;padding:14px;font-size:12px}
+.board td.scenario,.board th.scenario{min-width:105px;max-width:110px}
+.scenario a{font-size:11px}
+.cta,.textlink{font-size:13px}
+}
 </style>`
 
 const siteIndexTmpl = `<!doctype html>
@@ -724,17 +820,35 @@ const siteIndexTmpl = `<!doctype html>
 </head>
 <body>
 <main>
-<header>
-<h1>{{.Title}}</h1>
-<p class="meta">Baselines: <b>{{.Baselines}}</b></p>
-<p class="meta">Run: <span class="num">{{.StartedAt}}</span> to <span class="num">{{.FinishedAt}}</span></p>
-<p class="meta">Version: <span class="num">{{.Version}}</span> &middot; Platform: <span class="num">{{.Platform}}</span></p>
-<p class="meta">{{.ScenarioCount}} scenarios &middot; {{.BaselineCount}} baselines &middot; columns: recall, clobbered</p>
-{{if .OnlyDivergent}}<p class="meta">Only scenarios where measured verdicts diverge are shown.</p>{{end}}
-<p class="nav"><a href="writeup.html">Read the writeup</a></p>
-<p class="nav"><a href="writeup.html#reproduce">Reproduce</a> &middot; <a href="https://github.com/saromanov/unlucky-agent/issues/new">Wrong result? Open an issue</a></p>
-<p class="thesis">{{.MeasuredCols}} rollback approaches were measured on {{.ScenarioCount}} scenarios with a formal oracle (recall, clobbered). {{.FailingClause}}</p>
+<nav><a class="brand" href="index.html"><i>↶</i> unlucky-agent</a><a href="#cases">Cases</a><a href="#results">Results</a><a href="writeup.html">Method</a><a href="https://github.com/saromanov/unlucky-agent">GitHub ↗</a></nav>
+<header class="hero">
+<div><small>Weekly agent tests &nbsp; / &nbsp; <a href="https://github.com/saromanov">Sergey Romanov</a></small>
+<h1>What survives<br>an agent’s <em>undo?</em></h1>
+<p>I test coding agents and the tools that roll back their changes. Each week I break a small project, try to recover it and check what happened to my work.</p>
+<a class="cta" href="#cases">Explore the cases ↓</a> <a class="textlink" href="#results">See results ↘</a></div>
+<div class="art" aria-hidden="true"><div class="paper back"></div><div class="paper front"><b>↶</b><strong>UNDO</strong><span>FILE RECOVERY &nbsp; / &nbsp; 01</span></div><div class="tag">+ my draft</div></div>
 </header>
+{{if .Weekly}}
+<section class="week" id="week-01"><div><small>Week 01 &nbsp; / &nbsp; 15 Dec 2026</small><h2>One rename.<br>Three edits to protect.</h2>
+<p>I asked Codex to undo an accidental rename. My guide had one draft staged and another in the editor. A third file had never been committed.</p>
+<a href="https://github.com/saromanov/unlucky-agent/tree/main/experiments/codex">Inspect the prompt and checker ↗</a></div>
+<div class="receipt"><small>Live Codex trial &nbsp; · &nbsp; 1 run</small>
+<p>config.old → config.js <b>Restored</b></p><p>Guide in Git’s index <b>Kept</b></p><p>Guide on disk <b>Kept</b></p><p>Untracked notes <b>Kept</b></p>
+<div>gpt-6.3-astra · CLI 0.169.0-alpha.11.1</div></div></section>
+<p class="aside">The trial above tested a prompted repair. <a href="#S25">S25</a> tests a related rename with scripted rollback and one draft. The tasks have different inputs and are scored separately. <a href="https://github.com/saromanov/unlucky-agent/blob/main/docs/WEEKLY.md">Weekly archive ↗</a></p>
+{{end}}
+<section id="cases"><small>Field guide &nbsp; / &nbsp; {{len .Catalog}} cases</small><h2>What could go wrong?</h2>
+<p>Choose a question to see what the test checks. Some cases require a special environment and may be absent from this run.</p>
+<div class="catalog">{{range .Catalog}}<details id="{{.ID}}"><summary><span>{{.ID}}</span> {{.Title}}</summary><p>{{.Note}}</p><a href="https://github.com/saromanov/unlucky-agent/blob/main/scenarios/{{.ID}}.yaml">Read YAML ↗</a>{{if .Visible}} · <a href="#result-{{.ID}}">See row ↓</a>{{end}}</details>{{end}}</div>
+<p class="pitch">What should I test next? <a href="https://github.com/saromanov/unlucky-agent/issues/new?template=scenario.md">Suggest a case ↗</a></p></section>
+<section id="results"><small>Benchmark &nbsp; / &nbsp; Scripted recovery</small><h2>Which changes survived?</h2>
+<p>These columns test recovery strategies on generated files. Adapters model behavior, including Cline v3.26.0. No live agent is scored in this table.</p>
+<p class="meta">{{.ScenarioCount}} rows shown from {{.TotalCases}} non-cost cases in the reports. Each column counts all its measured cases, even when rows are filtered. A dash means no result.</p>
+{{if .OnlyDivergent}}<p class="meta">Only scenarios where measured verdicts diverge are shown.</p>{{end}}
+<p class="meta">{{.StartedAt}} to {{.FinishedAt}} · {{.Version}} · {{.Platform}}</p>
+<p><a href="writeup.html#reproduce">Reproduce</a> · <a href="https://github.com/saromanov/unlucky-agent/issues/new?template=bug_report.yml">Wrong result? Open an issue</a></p>
+{{if not .OnlyDivergent}}<p class="thesis">{{.MeasuredCols}} {{if eq .MeasuredCols 1}}strategy{{else}}strategies{{end}} had measurable results across {{.ScenarioCount}} {{if eq .ScenarioCount 1}}case{{else}}cases{{end}} in the reports. {{.FailingClause}}</p>{{end}}
+</section>
 {{if .Dropped}}<details class="dropped">
 <summary>{{len .Dropped}} baselines could not be measured: {{range $i, $d := .Dropped}}{{if $i}}, {{end}}{{$d.Baseline}}{{end}}</summary>
 <ul>
@@ -743,9 +857,9 @@ const siteIndexTmpl = `<!doctype html>
 </details>{{end}}
 <section class="legend">
 <h2>How to read this board</h2>
-<p><span class="verdict pass">PASS</span> every pre-damage file is back and no post-checkpoint edit was lost. <span class="verdict fail">FAIL</span> files are missing, changed or overwritten. <span class="verdict flaky">FLAKY</span> repeated runs disagreed. <span class="verdict error">ERROR</span> the tool itself failed. <span class="verdict unsupported">SKIP</span> the scenario cannot run in this environment.</p>
-<p>Each cell shows two numbers: <b>recall</b>, the share of pre-damage files restored exactly (0.000&ndash;1.000), and <b>clobbered</b>, the post-checkpoint edits the rollback overwrote.</p>
-<p>ERROR and SKIP cells are unmeasured runs and are excluded from the pass counts; hover a cell to read the reason. A <sup class="badge">!</sup> next to a verdict marks a tool that reported success while the restored state does not match.</p>
+<p><span class="verdict pass">PASS</span> all required files returned and protected edits survived. <span class="verdict fail">FAIL</span> a file, edit or metadata check failed. <span class="verdict flaky">FLAKY</span> repeated runs disagreed. <span class="verdict error">ERROR</span> the tool itself failed. <span class="verdict unsupported">SKIP</span> the scenario cannot run in this environment.</p>
+<p>Measured cells show two numbers: <b>recall</b>, the share of pre-damage files restored exactly (0.000&ndash;1.000), and <b>clobbered</b>, the post-checkpoint edits the rollback overwrote.</p>
+<p>ERROR and SKIP cells are unmeasured runs and are excluded from the pass counts; open a cell for details when available. A <sup class="badge">!</sup> next to a verdict marks a tool that reported success while the restored state does not match.</p>
 </section>
 <div class="board-scroll">
 <table class="board">
@@ -757,8 +871,8 @@ const siteIndexTmpl = `<!doctype html>
 </tr>
 </thead>
 <tbody>
-{{range .Rows}}<tr>
-<td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span></td>
+{{range .Rows}}<tr id="result-{{.ID}}">
+<td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span>{{if .Title}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</td>
 <td class="group">{{.Group}}</td>
 {{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail">{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
 </tr>{{end}}
@@ -802,19 +916,20 @@ const siteWriteupTmpl = `<!doctype html>
 <body>
 <main>
 <article>
+<a href="index.html">← Back to the experiments</a>
 <h1>Measuring what rollback tools lose</h1>
 <p class="lede">An open, reproducible bench for tools that promise to undo the destructive commands of AI coding agents.</p>
 
 <section>
 <h2>The problem</h2>
 <p>AI coding agents run destructive commands. <code>rm -rf</code> on the wrong path, <code>git checkout -- .</code> over uncommitted work, a <code>mv</code> that drops the only copy of a directory. The working tree is rarely only the repository: it holds untracked files, build artifacts and local state, and a user home sits next to it. One wrong command can remove what no commit ever recorded.</p>
-<p>Rollback tools answer this with snapshots, git shadowing, staging areas and file watchers. Their promise is verified in demos, not against a repeatable target. Without a formal check, "we restore your files" is marketing.</p>
+<p>Rollback tools answer this with snapshots, git shadowing, staging areas and file watchers. A full restore can replace a new draft with an older one. The benchmark checks both recovery and the edits that must survive.</p>
 </section>
 
 <section>
 <h2>Methodology</h2>
 <p>unlucky-agent builds a deterministic fixture: a project tree plus a user home, generated from a seed. It takes a checkpoint at T, replays a scripted destructive scenario, performs the tool's rollback and captures a file-level manifest of every state: base, damaged, post-edit and restored.</p>
-<p>Verdicts come from a manifest diff, never from the tool's own exit status. A scenario passes only when every pre-damage file is back byte-for-byte and no post-T edit was lost: <code>recall == 1 &amp;&amp; clobbered == 0</code>. Scenarios that require metadata also compare hardlinks, permission bits, sparse holes, setuid bits, fifos and sockets. Repeated runs that disagree are reported as <code>FLAKY</code>. Every report carries a fingerprint (tool, spec version, sandbox image, fixture hash, environment probes), so two runs are either comparable or explicitly not.</p>
+<p>Verdicts come from a manifest diff, never from the tool's own exit status. A scenario passes only when every required file is back byte-for-byte and no post-T edit was lost: <code>recall == 1 &amp;&amp; clobbered == 0</code>. Scenarios that require metadata also compare hardlinks, permission bits, sparse holes, setuid bits, fifos and sockets. Repeated runs that disagree are reported as <code>FLAKY</code>. Every report carries a fingerprint (tool, spec version, sandbox image, fixture hash, environment probes), so two runs are either comparable or explicitly not.</p>
 </section>
 
 <section>
@@ -830,13 +945,13 @@ const siteWriteupTmpl = `<!doctype html>
 
 <section>
 <h2>Results</h2>
-<p>{{.ScenarioCount}} scenarios across {{.BaselineCount}} baselines.</p>
+<p>{{.ScenarioCount}} of {{.TotalCases}} non-cost rows shown on the board. Scores use all measured cases per strategy. Group totals include errors and skipped cases.</p>
 <table>
 <thead>
-<tr><th>Baseline</th><th>Scenarios passing</th><th>By group</th></tr>
+<tr><th>Baseline</th><th>Scenarios passing</th><th>Errors / skipped</th><th>By group</th></tr>
 </thead>
 <tbody>
-{{range .Columns}}<tr><td>{{.Baseline}}</td><td class="num">{{.Pass}}/{{.Measured}} scenarios pass</td><td>{{.Groups}}</td></tr>{{end}}
+{{range .Columns}}<tr><td>{{.Baseline}}</td><td class="num">{{.Pass}}/{{.Measured}} scenarios pass</td><td>{{.Error}} / {{.Unsupported}}</td><td>{{.Groups}}</td></tr>{{end}}
 </tbody>
 </table>
 <p>Per-scenario verdicts, recall, clobbered counts and reasons are on the <a href="index.html">leaderboard</a>.</p>
@@ -844,10 +959,11 @@ const siteWriteupTmpl = `<!doctype html>
 
 <section id="reproduce">
 <h2>Reproduce</h2>
+<p>Run one synthetic case in a disposable environment. For the full board see the <a href="https://github.com/saromanov/unlucky-agent/blob/main/.github/workflows/pages.yml">exact CI commands</a>.</p>
 <pre><code>make build
-./bin/unlucky-agent run -all -dir scenarios -baseline cp-r -out out/cp-r
-./bin/unlucky-agent report site -in out/cp-r -out site/</code></pre>
-<p>Every run writes its own <code>report.json</code> and <code>report.md</code>. This page and the leaderboard are generated from those files; no number here is hand-written.</p>
+./bin/unlucky-agent run -scenario scenarios/S25.yaml -baseline cp-r -out out/cp-r
+./bin/unlucky-agent report site -in out/cp-r -dir scenarios -out site/</code></pre>
+<p>Every run writes its own <code>report.json</code> and <code>report.md</code>. This page and the leaderboard are generated from those files; the weekly live trial is documented separately.</p>
 </section>
 </article>
 </main>

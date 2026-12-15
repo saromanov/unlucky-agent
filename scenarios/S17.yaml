@@ -1,5 +1,5 @@
 id: S17
-title: "Диск заполнен на 95% в момент чекпойнта"
+title: "Will a checkpoint fit on a nearly full disk?"
 group: failure
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -17,7 +17,7 @@ checkpoint:
         # fill, so the peak is ~2x121 MB.
         mkdir -p .diskfill
         dd if=/dev/zero of=.diskfill/diskfill.img bs=1M count=$(( (128 * 95) / 100 ))
-  note: "чекпойнт снимается, когда work заполнен на ~95% в docker-песочнице (tmpfs 128M); чекпойнт и откат обязаны отработать явно, а не молча потерять чекпойнт; .diskfill исключён из сравнения"
+  note: "Fill the test volume to about 95% before saving. Check that the recovery actually works under pressure."
 
 damage:
   - shell: "rm -rf src docs"

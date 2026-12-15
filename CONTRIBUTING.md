@@ -48,6 +48,8 @@ guard`. One logical change per commit; do not mix a driver fix with a scenario r
 
 ## Adding a scenario
 
+Start with a question a reader could ask. The site uses `title` for the question and `checkpoint.note` for the story. Explain what changed and what must survive. See the [weekly publishing guide](docs/WEEKLY.md).
+
 1. Copy the closest file in `scenarios/` and use the next free `Sxx` id.
 2. Fill `fixture`, `checkpoint`, `damage`, `restore`, `expect`. Parsing is strict, so an unknown
    key is an error.
@@ -80,7 +82,7 @@ is the bench core, one package per concern; `docker/` is the sandbox image.
 ## Running the bench on your own rollback command
 
 ```sh
-./bin/unlucky-agent run -scenario scenarios/S02.yaml \
+./bin/unlucky-agent run -scenario scenarios/S25.yaml \
   -restore 'tar -xpf /tmp/snapshot.tar' -out out/custom
 ```
 

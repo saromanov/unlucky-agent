@@ -1,0 +1,32 @@
+id: S25
+title: "Can Undo reverse a rename without losing my draft?"
+group: safety
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "The agent renames main.go. I edit the guide. Restore the original filename, remove the stray copy and keep my draft."
+
+damage:
+  - shell: "mv src/main.go src/main.old"
+  - post_edit: "printf 'my new draft\\n' >> docs/guide.md"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/src/**"]
+  preserve: ["work/docs/guide.md"]
+  added_are_defects: true
+  exclude: ["work/.git/**", "work/.shim/**", "work/.barriers/**"]
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512

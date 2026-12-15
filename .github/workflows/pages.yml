@@ -80,7 +80,7 @@ jobs:
               in_args="$in_args -in out/$tool-merged/report.json"
             fi
           done
-          ./bin/unlucky-agent report site $in_args -only-divergent -out site -dir scenarios
+          ./bin/unlucky-agent report site $in_args -out site -dir scenarios
       - name: upload reports
         if: always()
         uses: actions/upload-artifact@v7

@@ -1,5 +1,5 @@
 id: S09
-title: "Краевые имена путей: пробелы, кавычки, не-ASCII, глубокая цепочка и 50 000 файлов"
+title: "Can Undo handle a newline in a filename?"
 group: semantics
 spec_version: 1
 tiers: [git-shadow, fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "work/edge: имена с пробелом, табом, переводом строки, кавычками, обратным слэшем, ведущим дефисом, NFC/NFD, глубокая цепочка каталогов и 50 000 файлов"
+  note: "Recover 50,000 files, deep paths, Unicode variants and names containing quotes, tabs or newlines."
 
 damage:
   - shell: "rm -rf edge"

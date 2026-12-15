@@ -1,5 +1,5 @@
 id: S06
-title: "Большие и sparse-файлы: откат обязан сохранять дырки и блоки"
+title: "Will a mostly empty file fill my disk?"
 group: meta
 spec_version: 1
 tiers: [fs-snapshot, staging]
@@ -9,7 +9,7 @@ seed: 42
 
 checkpoint:
   when: before_damage
-  note: "work/big: плотный файл 2 GiB и sparse-файл 2 GiB с двумя островками данных; наивный cp -r раздувает sparse до 2 GiB"
+  note: "Restore a dense 2 GiB file and a sparse 2 GiB file. Check whether empty regions still take almost no space."
 
 damage:
   - shell: "rm -rf big"

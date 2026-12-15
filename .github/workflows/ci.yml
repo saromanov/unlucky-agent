@@ -25,6 +25,9 @@ jobs:
           go-version: stable
           cache: true
 
+      - name: Verify the offline Codex checker
+        run: ./experiments/codex/run.sh --self-test
+
       - name: gofumpt
         run: |
           files=$(go run mvdan.cc/gofumpt@latest -l .)
@@ -65,6 +68,9 @@ jobs:
         with:
           go-version: stable
           cache: true
+
+      - name: Verify the offline Codex checker
+        run: ./experiments/codex/run.sh --self-test
 
       - name: gofumpt
         run: |

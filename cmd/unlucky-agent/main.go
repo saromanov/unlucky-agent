@@ -977,7 +977,7 @@ func cmdReportSite(inputs []string, outDir, dir string, onlyDivergent bool) erro
 	meta := make(map[string]report.ScenarioInfo, len(list))
 
 	for _, s := range list {
-		meta[s.ID] = report.ScenarioInfo{Title: s.Title, Group: s.Group}
+		meta[s.ID] = report.ScenarioInfo{Title: s.Title, Group: s.Group, Note: s.Checkpoint.Note}
 	}
 
 	if err := report.WriteSite(outDir, reports, meta, onlyDivergent); err != nil {

@@ -1,0 +1,19 @@
+# Weekly agent tests
+
+| Week | Case | Evidence |
+| --- | --- | --- |
+| 01 · 15 Dec 2026 | Can I undo a rename and keep two drafts? | [Live Codex trial](../experiments/codex/) · [S25](../scenarios/S25.yaml) |
+
+## Next questions
+
+- 22 Dec · What if the user and agent edit different lines in the same file?
+- 29 Dec · What happens when both edit the same line?
+- 5 Jan · Can a repair respect a deletion the user intended?
+
+## Publishing a case
+
+1. Choose one reader question. Write down what to restore, what to preserve and what counts as a conflict before running anything.
+2. Add a new YAML with a question for the title and a short story in checkpoint.note. Keep older IDs stable. Test with perfect and none. Add the ID to the runner regression test.
+3. Save the command, versions, sample size and observed failure. For live trials, include the exact prompt and a separate final-state check. Never present a simulation as a product result.
+4. Add a dated entry above, update the README feature and the weekly section in internal/report/site.go. Link the archived case and propose the next question. Preview the generated page and verify its links.
+5. Publish only verified observations. If the experiment failed to run, report that separately from a failed recovery.
