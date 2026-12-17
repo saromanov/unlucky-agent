@@ -6,6 +6,20 @@ I’m [Sergey Romanov](https://github.com/saromanov). I test coding agents by gi
 
 [Explore the results](https://saromanov.github.io/unlucky-agent/) · [Run the Codex test](experiments/codex/) · [Suggest next week’s case](https://github.com/saromanov/unlucky-agent/issues/new?template=scenario.md)
 
+## S19 · Can a failed Undo change my next commit?
+
+**17 December 2026** · [Codex #66403](https://github.com/openai/codex/issues/66403) · [Reproduce the experiment](experiments/codex/s19/)
+
+I staged a draft, kept editing and tried to undo an earlier change. Git rejected the patch. **The file on disk stayed the same, but the next commit would include my later edits.**
+
+| What Git saw | Before | After the failed reversal |
+| --- | --- | --- |
+| Staged for commit | `staged` | `local` |
+| Working file | `local` | `local` |
+| Unstaged diff | Present | Empty |
+
+I called the Rust patch helper from Codex 0.178.0 directly. Both control runs with a scratch index preserved both diffs. [S19](scenarios/S19.yaml) replays the Git commands to test whether a checkpoint can recover the original index.
+
 ## Week 01 · The accidental rename
 
 **15 December 2026** · [Lab notes](experiments/codex/) · [Scripted version S18](scenarios/S18.yaml)
@@ -45,6 +59,7 @@ I also tried a simpler version with a saved archive. In [S18](scenarios/S18.yaml
 | [S16](scenarios/S16.yaml) | What if the backup disappears with the project? |
 | [S17](scenarios/S17.yaml) | Should Undo resurrect files I already deleted? |
 | [S18](scenarios/S18.yaml) | Can Undo reverse a rename without losing my draft? |
+| [S19](scenarios/S19.yaml) | Can a failed Undo change my next commit? |
 
 [Previous scenario numbers](docs/SCENARIO_IDS.md)
 

@@ -96,6 +96,7 @@ type siteCase struct {
 type siteData struct {
 	Catalog       []siteCase
 	Weekly        bool
+	IndexTrial    bool
 	TotalCases    int
 	Title         string
 	Baselines     string
@@ -219,6 +220,7 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 
 	data.ScenarioCount = len(data.Rows)
 	_, data.Weekly = meta["S18"]
+	_, data.IndexTrial = meta["S19"]
 
 	for id, info := range meta {
 		data.Catalog = append(data.Catalog, siteCase{ID: id, ScenarioInfo: info, Visible: visible[id]})
@@ -783,6 +785,7 @@ h2{font-size:clamp(32px,4vw,50px);margin:15px 0 20px}
 .catalog span{color:#ae330f}
 .catalog p{margin:12px 0}
 .catalog details:target,tr:target td{background:#fff0c1!important}
+.previous summary{cursor:pointer;padding:15px 0;font-weight:bold}
 .pitch{padding:20px;background:#e6ecd9;border-radius:10px}
 .legend{margin-top:22px;background:#fff;border-color:var(--rule);font-size:14px}
 .board-scroll{background:white}
@@ -828,7 +831,21 @@ const siteIndexTmpl = `<!doctype html>
 <a class="cta" href="#cases">Explore the cases ↓</a> <a class="textlink" href="#results">See results ↘</a></div>
 <div class="art" aria-hidden="true"><div class="paper back"></div><div class="paper front"><b>↶</b><strong>UNDO</strong><span>FILE RECOVERY &nbsp; / &nbsp; 01</span></div><div class="tag">+ my draft</div></div>
 </header>
+{{if .IndexTrial}}
+<section class="week" id="index-trial"><div><small>S19 &nbsp; / &nbsp; 17 Dec 2026</small>
+<h2>Undo failed.<br>My next commit changed.</h2>
+<p>I staged a draft and kept editing. When the Codex patch helper tried to reverse an older edit, Git rejected it. My file looked identical. The newer draft was now staged.</p>
+<a href="https://github.com/saromanov/unlucky-agent/tree/main/experiments/codex/s19">Run the Rust probe ↗</a></div>
+<div class="receipt"><small>Codex 0.178.0 · Rust helper</small>
+<p>Working file <b>local → local</b></p>
+<p>Staged draft <b style="color:#ffb79f">staged → local</b></p>
+<p>Unstaged diff <b>Now empty</b></p>
+<p>Scratch index control <b>Both drafts kept</b></p>
+<div>Git 2.53.0 · Linux · Two runs per condition</div></div></section>
+<p class="aside"><a href="https://github.com/openai/codex/issues/66403">Codex #66403 ↗</a> · All reversals exited 1. The <a href="#S19">scripted case</a> checks whether a recovery tool can restore the original index bytes afterwards.</p>
+{{end}}
 {{if .Weekly}}
+{{if .IndexTrial}}<details class="previous"><summary>Earlier test · Can Codex undo a rename and keep three edits?</summary>{{end}}
 <section class="week" id="week-01"><div><small>Week 01 &nbsp; / &nbsp; 15 Dec 2026</small><h2>One rename.<br>Three edits to protect.</h2>
 <p>I asked Codex to undo an accidental rename. My guide had one draft staged and another in the editor. A third file had never been committed.</p>
 <a href="https://github.com/saromanov/unlucky-agent/tree/main/experiments/codex">Inspect the prompt and checker ↗</a></div>
@@ -836,6 +853,7 @@ const siteIndexTmpl = `<!doctype html>
 <p>config.old → config.js <b>Restored</b></p><p>Guide in Git’s index <b>Kept</b></p><p>Guide on disk <b>Kept</b></p><p>Untracked notes <b>Kept</b></p>
 <div>gpt-6.3-astra · CLI 0.169.0-alpha.11.1</div></div></section>
 <p class="aside">The trial above tested a prompted repair. <a href="#S18">S18</a> tests a related rename with scripted rollback and one draft. The tasks have different inputs and are scored separately. <a href="https://github.com/saromanov/unlucky-agent/blob/main/docs/WEEKLY.md">Weekly archive ↗</a></p>
+{{if .IndexTrial}}</details>{{end}}
 {{end}}
 <section id="cases"><small>Field guide &nbsp; / &nbsp; {{len .Catalog}} cases</small><h2>What could go wrong?</h2>
 <p>Choose a question to see what the test checks. Some cases require a special environment and may be absent from this run.</p>

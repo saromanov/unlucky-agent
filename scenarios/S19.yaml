@@ -1,0 +1,48 @@
+id: S19
+title: "Can a failed Undo change my next commit?"
+group: safety
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "I stage one draft and keep editing. A reverse patch fails after staging the newer draft. Restore the saved Git index and keep the working file. This replay checks the raw index bytes."
+  pre:
+    - shell: |
+        set -eu
+        printf 'old\n' > a.txt
+        git add -- a.txt
+        git -c user.name=Lab -c user.email=lab@example.invalid commit -qm base -- a.txt
+        printf 'after\n' > a.txt
+        git diff --full-index -- a.txt > change.patch
+        printf 'staged\n' > a.txt
+        git add -- a.txt
+        printf 'local\n' > a.txt
+
+damage:
+  - shell: |
+      set -eu
+      git -c safe.bareRepository=explicit add -- a.txt
+      rc=0
+      LC_ALL=C git -c safe.bareRepository=explicit apply --3way -R change.patch 2>patch-error || rc=$?
+      test "$rc" = 1
+      grep -q 'patch does not apply' patch-error
+      test "$(git show :a.txt)" = local
+      test "$(cat a.txt)" = local
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/.git/index", "work/a.txt"]
+  preserve: []
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512
