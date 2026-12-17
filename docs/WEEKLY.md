@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 01 · 15 Dec 2026 | Can I undo a rename and keep two drafts? | [Live Codex trial](../experiments/codex/) · [S18](../scenarios/S18.yaml) |
 | 01 · 17 Dec 2026 | Can a failed Undo change my next commit? | [Codex 0.178.0 helper](../experiments/codex/s19/) · [S19](../scenarios/S19.yaml) |
+| 01 · 17 Dec 2026 | What if Undo cannot read the snapshot? | [OpenCode 2.6.1 helper](../experiments/opencode/s20/) · [S20](../scenarios/S20.yaml) |
 
 ## Next questions
 

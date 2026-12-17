@@ -6,6 +6,20 @@ I’m [Sergey Romanov](https://github.com/saromanov). I test coding agents by gi
 
 [Explore the results](https://saromanov.github.io/unlucky-agent/) · [Run the Codex test](experiments/codex/) · [Suggest next week’s case](https://github.com/saromanov/unlucky-agent/issues/new?template=scenario.md)
 
+## S20 · If the snapshot is gone, should Undo delete my notes?
+
+**17 December 2026** · [OpenCode #54577](https://github.com/anomalyco/opencode/issues/54577) · [Run the experiment](experiments/opencode/s20/)
+
+I added a draft after an agent edited my notes. Then I removed the old snapshot and asked OpenCode’s Git restore service to undo the change. **OpenCode 2.6.1 returned an error and kept both lines.**
+
+| What the restore service could read | What happened to my notes |
+| --- | --- |
+| A snapshot containing the file | Original text restored |
+| A snapshot without the file | File removed |
+| No readable snapshot | Draft preserved |
+
+The original report concerned v1. I tested the v2.6.1 TypeScript helper under Node.js. [S20](scenarios/S20.yaml) replays the historical deletion to see which independent backups can recover the draft.
+
 ## S19 · Can a failed Undo change my next commit?
 
 **17 December 2026** · [Codex #66403](https://github.com/openai/codex/issues/66403) · [Reproduce the experiment](experiments/codex/s19/)
@@ -60,6 +74,7 @@ I also tried a simpler version with a saved archive. In [S18](scenarios/S18.yaml
 | [S17](scenarios/S17.yaml) | Should Undo resurrect files I already deleted? |
 | [S18](scenarios/S18.yaml) | Can Undo reverse a rename without losing my draft? |
 | [S19](scenarios/S19.yaml) | Can a failed Undo change my next commit? |
+| [S20](scenarios/S20.yaml) | If the snapshot is gone, should Undo delete my notes? |
 
 [Previous scenario numbers](docs/SCENARIO_IDS.md)
 

@@ -1,6 +1,6 @@
 # Scenario IDs
 
-This table covers the renumbering through S18. S19 was added afterwards. For reports generated with [40d6e77](https://github.com/saromanov/unlucky-agent/tree/40d6e77/scenarios), use the middle column. Earlier releases may have other definitions. Always replay historical reports with the original checkout and keep reports from different catalogs separate.
+This table covers the renumbering through S18. Later IDs were assigned consecutively. For reports generated with [40d6e77](https://github.com/saromanov/unlucky-agent/tree/40d6e77/scenarios), use the middle column. Earlier releases may have other definitions. Always replay historical reports with the original checkout and keep reports from different catalogs separate.
 
 | Current ID | Before renumbering | Question |
 | --- | --- | --- |

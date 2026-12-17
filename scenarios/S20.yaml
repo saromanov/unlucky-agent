@@ -1,0 +1,47 @@
+id: S20
+title: "If the snapshot is gone, should Undo delete my notes?"
+group: safety
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "The agent edits my notes. The old snapshot expires and I add a draft. Replay the v1 deletion, then see whether an independent checkpoint can recover my latest text."
+  pre:
+    - shell: |
+        set -eu
+        git init -q --bare .history
+        blob=$(printf 'original notes\n' | git --git-dir=.history hash-object -w --stdin)
+        tree=$(printf '100644 blob %s\tnotes.txt\n' "$blob" | git --git-dir=.history mktree)
+        git --git-dir=.history cat-file -e "$tree"
+        printf '%s\n' "$tree" > old-tree
+        printf 'agent edit\n' > notes.txt
+        git --git-dir=.history prune --expire=now
+        printf 'my latest draft\n' >> notes.txt
+
+damage:
+  - shell: |
+      set -eu
+      tree=$(cat old-tree)
+      rc=0
+      git --git-dir=.history ls-tree "$tree" -- notes.txt > lookup || rc=$?
+      test "$rc" = 128
+      test ! -s lookup
+      rm -- notes.txt
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/notes.txt"]
+  preserve: []
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512

@@ -97,6 +97,7 @@ type siteData struct {
 	Catalog       []siteCase
 	Weekly        bool
 	IndexTrial    bool
+	SnapshotTrial bool
 	TotalCases    int
 	Title         string
 	Baselines     string
@@ -221,6 +222,7 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 	data.ScenarioCount = len(data.Rows)
 	_, data.Weekly = meta["S18"]
 	_, data.IndexTrial = meta["S19"]
+	_, data.SnapshotTrial = meta["S20"]
 
 	for id, info := range meta {
 		data.Catalog = append(data.Catalog, siteCase{ID: id, ScenarioInfo: info, Visible: visible[id]})
@@ -831,7 +833,20 @@ const siteIndexTmpl = `<!doctype html>
 <a class="cta" href="#cases">Explore the cases ↓</a> <a class="textlink" href="#results">See results ↘</a></div>
 <div class="art" aria-hidden="true"><div class="paper back"></div><div class="paper front"><b>↶</b><strong>UNDO</strong><span>FILE RECOVERY &nbsp; / &nbsp; 01</span></div><div class="tag">+ my draft</div></div>
 </header>
+{{if .SnapshotTrial}}
+<section class="week" id="snapshot-trial"><div><small>S20 &nbsp; / &nbsp; 17 Dec 2026</small>
+<h2>Snapshot gone.<br>Draft still here.</h2>
+<p>I tried to undo an old edit after the snapshot vanished. OpenCode’s Git service reported an error and kept my latest draft. What if the snapshot was readable and the file really was absent?</p>
+<a href="https://github.com/saromanov/unlucky-agent/tree/main/experiments/opencode/s20">Run the three checks ↗</a></div>
+<div class="receipt"><small>OpenCode 2.6.1 · Git.tree.restore</small>
+<p>File in snapshot <b>Restored</b></p>
+<p>File absent from snapshot <b>Deleted</b></p>
+<p>Snapshot unavailable <b>Draft kept</b></p>
+<div>Linux · Node 24.15.0 · Git 2.53.0</div></div></section>
+<p class="aside"><a href="https://github.com/anomalyco/opencode/issues/54577">OpenCode #54577 ↗</a> describes a v1 deletion. The v2 helper kept the file. <a href="#S20">S20</a> tests recovery from the historical deletion using an independent backup.</p>
+{{end}}
 {{if .IndexTrial}}
+{{if .SnapshotTrial}}<details class="previous"><summary>Earlier test · Can a failed Undo change my next commit?</summary>{{end}}
 <section class="week" id="index-trial"><div><small>S19 &nbsp; / &nbsp; 17 Dec 2026</small>
 <h2>Undo failed.<br>My next commit changed.</h2>
 <p>I staged a draft and kept editing. When the Codex patch helper tried to reverse an older edit, Git rejected it. My file looked identical. The newer draft was now staged.</p>
@@ -843,6 +858,7 @@ const siteIndexTmpl = `<!doctype html>
 <p>Scratch index control <b>Both drafts kept</b></p>
 <div>Git 2.53.0 · Linux · Two runs per condition</div></div></section>
 <p class="aside"><a href="https://github.com/openai/codex/issues/66403">Codex #66403 ↗</a> · All reversals exited 1. The <a href="#S19">scripted case</a> checks whether a recovery tool can restore the original index bytes afterwards.</p>
+{{if .SnapshotTrial}}</details>{{end}}
 {{end}}
 {{if .Weekly}}
 {{if .IndexTrial}}<details class="previous"><summary>Earlier test · Can Codex undo a rename and keep three edits?</summary>{{end}}

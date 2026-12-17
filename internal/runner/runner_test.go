@@ -198,7 +198,7 @@ func TestPerfectCoversHome(t *testing.T) {
 func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S02", "S15", "S17", "S18", "S19", "S01"} {
+	for _, id := range []string{"S02", "S15", "S17", "S18", "S19", "S20", "S01"} {
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
