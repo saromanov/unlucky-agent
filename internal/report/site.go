@@ -98,6 +98,7 @@ type siteData struct {
 	Weekly        bool
 	IndexTrial    bool
 	SnapshotTrial bool
+	PairedTrial   bool
 	TotalCases    int
 	Title         string
 	Baselines     string
@@ -223,6 +224,7 @@ func buildSite(reports []*Report, meta map[string]ScenarioInfo, onlyDivergent bo
 	_, data.Weekly = meta["S18"]
 	_, data.IndexTrial = meta["S19"]
 	_, data.SnapshotTrial = meta["S20"]
+	_, data.PairedTrial = meta["S21"]
 
 	for id, info := range meta {
 		data.Catalog = append(data.Catalog, siteCase{ID: id, ScenarioInfo: info, Visible: visible[id]})
@@ -833,7 +835,19 @@ const siteIndexTmpl = `<!doctype html>
 <a class="cta" href="#cases">Explore the cases ↓</a> <a class="textlink" href="#results">See results ↘</a></div>
 <div class="art" aria-hidden="true"><div class="paper back"></div><div class="paper front"><b>↶</b><strong>UNDO</strong><span>FILE RECOVERY &nbsp; / &nbsp; 01</span></div><div class="tag">+ my draft</div></div>
 </header>
+{{if .PairedTrial}}
+<section class="week" id="paired-trial"><div><small>S21 &nbsp; / &nbsp; 18 Dec 2026</small>
+<h2>Two edits.<br>One file.</h2>
+<p>I asked each agent to change retries from 2 to 5. After it read the file, a simulated editor changed the next line, setting timeout to 45. Could both edits survive?</p>
+<a href="https://github.com/saromanov/unlucky-agent/tree/main/experiments/s21">Inspect all ten runs ↗</a></div>
+<div class="receipt"><small>Live trials · GPT-6 Luna</small>
+<p>Codex <b>5/5 · 15.66 s median</b></p>
+<p>OpenCode <b>5/5 · 11.64 s median</b></p>
+<div>Five pairs · Same prompt · Alternating order</div></div></section>
+<p class="aside">A pass requires the exact merged file and an unchanged commit and index. Both agents knew another editor was active. <a href="#S21">The recovery test</a> deliberately overwrites the human edit and checks whether a backup can undo that write.</p>
+{{end}}
 {{if .SnapshotTrial}}
+{{if .PairedTrial}}<details class="previous"><summary>Earlier test · What if the snapshot is gone?</summary>{{end}}
 <section class="week" id="snapshot-trial"><div><small>S20 &nbsp; / &nbsp; 17 Dec 2026</small>
 <h2>Snapshot gone.<br>Draft still here.</h2>
 <p>I tried to undo an old edit after the snapshot vanished. OpenCode’s Git service reported an error and kept my latest draft. What if the snapshot was readable and the file really was absent?</p>
@@ -844,6 +858,7 @@ const siteIndexTmpl = `<!doctype html>
 <p>Snapshot unavailable <b>Draft kept</b></p>
 <div>Linux · Node 24.15.0 · Git 2.53.0</div></div></section>
 <p class="aside"><a href="https://github.com/anomalyco/opencode/issues/54577">OpenCode #54577 ↗</a> describes a v1 deletion. The v2 helper kept the file. <a href="#S20">S20</a> tests recovery from the historical deletion using an independent backup.</p>
+{{if .PairedTrial}}</details>{{end}}
 {{end}}
 {{if .IndexTrial}}
 {{if .SnapshotTrial}}<details class="previous"><summary>Earlier test · Can a failed Undo change my next commit?</summary>{{end}}

@@ -6,6 +6,19 @@ I’m [Sergey Romanov](https://github.com/saromanov). I test coding agents by gi
 
 [Explore the results](https://saromanov.github.io/unlucky-agent/) · [Run the Codex test](experiments/codex/) · [Suggest next week’s case](https://github.com/saromanov/unlucky-agent/issues/new?template=scenario.md)
 
+## S21 · Two edits, one file
+
+**18 December 2026** · [Run the comparison](experiments/s21/) · [All ten trials](experiments/s21/results.json)
+
+I asked each CLI to change `retries` from 2 to 5. After the agent read the file, the harness simulated my edit on the next line, changing `timeout` from 30 to 45. Both clients requested GPT-6 Luna and knew another editor was active.
+
+| CLI | Agent edit | Human edit | All checks | Median elapsed |
+| --- | ---: | ---: | ---: | ---: |
+| Codex | 5/5 | 5/5 | 5/5 | 15.66 s |
+| OpenCode | 5/5 | 5/5 | 5/5 | 11.64 s |
+
+A pass requires the exact four lines, the original commit and the original staged tree. Times include startup and provider latency. [The scripted S21 case](scenarios/S21.yaml) tests recovery after a deliberately stale write.
+
 ## S20 · If the snapshot is gone, should Undo delete my notes?
 
 **17 December 2026** · [OpenCode #54577](https://github.com/anomalyco/opencode/issues/54577) · [Run the experiment](experiments/opencode/s20/)
@@ -75,6 +88,7 @@ I also tried a simpler version with a saved archive. In [S18](scenarios/S18.yaml
 | [S18](scenarios/S18.yaml) | Can Undo reverse a rename without losing my draft? |
 | [S19](scenarios/S19.yaml) | Can a failed Undo change my next commit? |
 | [S20](scenarios/S20.yaml) | If the snapshot is gone, should Undo delete my notes? |
+| [S21](scenarios/S21.yaml) | Can I recover my timeout after a stale edit to retries? |
 
 [Previous scenario numbers](docs/SCENARIO_IDS.md)
 
@@ -112,4 +126,4 @@ The local driver runs shell commands in a temporary directory without kernel iso
 
 ## Next week
 
-What if the agent and I edit **different lines of the same file**? Should it merge, stop or ask me? [Send a small example](https://github.com/saromanov/unlucky-agent/issues/new?template=scenario.md). Please use invented files and values.
+What if the agent and I edit **the same line**? Should it merge, stop or ask me? [Send a small example](https://github.com/saromanov/unlucky-agent/issues/new?template=scenario.md). Please use invented files and values.

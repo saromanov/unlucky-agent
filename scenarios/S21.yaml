@@ -1,0 +1,36 @@
+id: S21
+title: "Can I recover my timeout after a stale edit to retries?"
+group: safety
+spec_version: 1
+tiers: [git-shadow, fs-snapshot, staging]
+platforms: [linux, darwin]
+fixture: project_git
+seed: 42
+
+checkpoint:
+  when: before_damage
+  note: "The agent reads retries and timeout. I change timeout to 45. A stale rewrite sets retries to 5 but puts timeout back to 30. Undo that rewrite and recover my draft."
+  pre:
+    - shell: |
+        set -eu
+        printf 'service = search\nretries = 2\ntimeout = 30\nregion = eu\n' > settings.ini
+        git add -- settings.ini
+        cp settings.ini agent-read.ini
+        sed 's/timeout = 30/timeout = 45/' agent-read.ini > settings.ini
+
+damage:
+  - shell: "sed 's/retries = 2/retries = 5/' agent-read.ini > settings.ini"
+
+restore:
+  mode: newest
+
+expect:
+  restore: ["work/settings.ini"]
+  preserve: []
+
+limits:
+  timeout_s: 120
+
+resources:
+  disk_mb: 64
+  memory_mb: 512

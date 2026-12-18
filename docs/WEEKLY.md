@@ -5,10 +5,10 @@
 | 01 · 15 Dec 2026 | Can I undo a rename and keep two drafts? | [Live Codex trial](../experiments/codex/) · [S18](../scenarios/S18.yaml) |
 | 01 · 17 Dec 2026 | Can a failed Undo change my next commit? | [Codex 0.178.0 helper](../experiments/codex/s19/) · [S19](../scenarios/S19.yaml) |
 | 01 · 17 Dec 2026 | What if Undo cannot read the snapshot? | [OpenCode 2.6.1 helper](../experiments/opencode/s20/) · [S20](../scenarios/S20.yaml) |
+| 01 · 18 Dec 2026 | Can two edits survive in one file? | [Codex and OpenCode](../experiments/s21/) · [S21](../scenarios/S21.yaml) |
 
 ## Next questions
 
-- 22 Dec · What if the user and agent edit different lines in the same file?
 - 29 Dec · What happens when both edit the same line?
 - 5 Jan · Can a repair respect a deletion the user intended?
 
