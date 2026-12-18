@@ -90,7 +90,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: configure pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: upload site
         uses: actions/upload-pages-artifact@v3
         with:
