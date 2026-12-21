@@ -26,15 +26,16 @@ type siteInput struct {
 }
 
 type siteCell struct {
-	Present   bool
-	Detail    bool
-	Verdict   string
-	Label     string
-	Class     string
-	Recall    float64
-	Clobbered int
-	Reason    string
-	Notes     string
+	Preservation string
+	Present      bool
+	Detail       bool
+	Verdict      string
+	Label        string
+	Class        string
+	Recall       float64
+	Clobbered    int
+	Reason       string
+	Notes        string
 
 	Unmeasured       bool
 	Title            string
@@ -429,15 +430,16 @@ func siteCellFor(rep *Report, id string) siteCell {
 		}
 
 		cell := siteCell{
-			Present:   true,
-			Detail:    res.Reason != "" || res.Notes != "",
-			Verdict:   res.Verdict,
-			Label:     verdictLabel(res.Verdict),
-			Class:     verdictClass(res.Verdict),
-			Recall:    res.Recall,
-			Clobbered: res.Clobbered,
-			Reason:    res.Reason,
-			Notes:     res.Notes,
+			Preservation: Preservation(res),
+			Present:      true,
+			Detail:       res.Diff != nil || res.Reason != "" || res.Notes != "",
+			Verdict:      res.Verdict,
+			Label:        verdictLabel(res.Verdict),
+			Class:        verdictClass(res.Verdict),
+			Recall:       res.Recall,
+			Clobbered:    res.Clobbered,
+			Reason:       res.Reason,
+			Notes:        res.Notes,
 		}
 
 		if !siteMeasured(res.Verdict) {
@@ -923,7 +925,7 @@ const siteIndexTmpl = `<!doctype html>
 {{range .Rows}}<tr id="result-{{.ID}}">
 <td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span>{{if .Title}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</td>
 <td class="group">{{.Group}}</td>
-{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail">{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
+{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail"><p>Protected paths kept {{.Preservation}}</p>{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
 </tr>{{end}}
 </tbody>
 </table>

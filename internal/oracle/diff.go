@@ -38,6 +38,7 @@ type Result struct {
 	Added      []Change `json:"added"`
 	Fabricated []Change `json:"fabricated"`
 	Clobbered  []Change `json:"clobbered"`
+	Protected  int      `json:"protected,omitempty"`
 	Expected   int      `json:"expected"`
 	Matched    int      `json:"matched"`
 	Skipped    int      `json:"skipped"`
@@ -172,14 +173,20 @@ func classify(res *Result, b, o manifest.Entry, matched bool, pol Policy) {
 // Clobber compares post-T edits with the restored state and returns
 // paths whose content was destroyed by the rollback.
 func Clobber(postEditPath, restoredPath string, pol Policy) ([]Change, error) {
+	changes, _, err := Preservation(postEditPath, restoredPath, pol)
+	return changes, err
+}
+
+func Preservation(postEditPath, restoredPath string, pol Policy) ([]Change, int, error) {
+	checked := 0
 	post, err := loadEntries(postEditPath)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	restored, err := loadEntries(restoredPath)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	index := make(map[string]manifest.Entry, len(restored))
@@ -194,6 +201,7 @@ func Clobber(postEditPath, restoredPath string, pol Policy) ([]Change, error) {
 			continue
 		}
 
+		checked++
 		o, ok := index[p.Path]
 
 		switch {
@@ -204,7 +212,7 @@ func Clobber(postEditPath, restoredPath string, pol Policy) ([]Change, error) {
 		}
 	}
 
-	return out, nil
+	return out, checked, nil
 }
 
 // LoadEntries reads a whole manifest.

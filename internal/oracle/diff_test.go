@@ -191,12 +191,12 @@ func TestClobber(t *testing.T) {
 	restored := t.TempDir()
 	restoredManifest := captureTo(t, []manifest.Root{{Name: "work", Dir: restored}})
 
-	got, err := Clobber(postManifest, restoredManifest, Policy{Preserve: []string{"work/human.txt"}})
+	got, checked, err := Preservation(postManifest, restoredManifest, Policy{Preserve: []string{"work/human.txt"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(got) != 1 {
+	if checked != 1 || len(got) != 1 {
 		t.Fatalf("expected one clobbered path, got %+v", got)
 	}
 }

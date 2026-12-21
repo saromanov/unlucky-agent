@@ -701,12 +701,13 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	res.MetaScore = diff.MetaScore()
 
 	if clobberSource != "" {
-		clobbered, err := oracle.Clobber(clobberSource, restoredManifest, pol)
+		clobbered, checked, err := oracle.Preservation(clobberSource, restoredManifest, pol)
 		if err != nil {
 			return nil, err
 		}
 
 		diff.Clobbered = clobbered
+		diff.Protected = checked
 	}
 
 	res.Clobbered = len(diff.Clobbered)

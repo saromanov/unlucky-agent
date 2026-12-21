@@ -378,3 +378,11 @@ func summarize(r *Report) string {
 
 	return strings.Join(parts, ", ")
 }
+
+func Preservation(r runner.Result) string {
+	if r.Diff == nil || r.Diff.Protected <= 0 || r.Clobbered > r.Diff.Protected || !measuredPair(r.Verdict, r.Verdict) {
+		return "N/A"
+	}
+	n := r.Diff.Protected
+	return fmt.Sprintf("%d/%d (%.1f%%)", n-r.Clobbered, n, 100*float64(n-r.Clobbered)/float64(n))
+}
