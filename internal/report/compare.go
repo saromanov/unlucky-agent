@@ -5,13 +5,25 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/saromanov/unlucky-agent/internal/runner"
 )
 
 type Delta struct {
-	ID, Before, After, Status, Metrics string
+	ID      string `json:"ID"`
+	Before  string `json:"Before"`
+	After   string `json:"After"`
+	Status  string `json:"Status"`
+	Metrics string `json:"Metrics"`
+}
+
+func variableHostField(key string) bool {
+	switch key {
+	case "env_cpu", "env_cores", "env_mem", "env_kernel", "tool_version", "go_version":
+		return true
+	default:
+		return false
+	}
 }
 
 func Compare(a, b *Report) ([]Delta, error) {
@@ -42,13 +54,13 @@ func Compare(a, b *Report) ([]Delta, error) {
 
 	x, y := staticFingerprint(a.Run.Fingerprint), staticFingerprint(b.Run.Fingerprint)
 	for k := range x {
-		if strings.HasPrefix(k, "env_") || k == "tool_version" || k == "go_version" {
+		if variableHostField(k) {
 			delete(x, k)
 		}
 	}
 
 	for k := range y {
-		if strings.HasPrefix(k, "env_") || k == "tool_version" || k == "go_version" {
+		if variableHostField(k) {
 			delete(y, k)
 		}
 	}
@@ -76,7 +88,10 @@ func Compare(a, b *Report) ([]Delta, error) {
 		default:
 			d.Metrics = fmt.Sprintf("recall %+.3f, clobbered %+d", q.Recall-p.Recall, q.Clobbered-p.Clobbered)
 			if costs {
-				d.Metrics += fmt.Sprintf(", restore %+d ms, peak %+d B", q.RestoreMS-p.RestoreMS, q.PeakDiskBytes-p.PeakDiskBytes)
+				d.Metrics += fmt.Sprintf(", restore %+d ms", q.RestoreMS-p.RestoreMS)
+				if p.PeakDiskBytes > 0 && q.PeakDiskBytes > 0 {
+					d.Metrics += fmt.Sprintf(", peak %+d B", q.PeakDiskBytes-p.PeakDiskBytes)
+				}
 			}
 
 			switch {

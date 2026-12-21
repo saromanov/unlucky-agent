@@ -19,3 +19,27 @@ func TestCompare(t *testing.T) {
 		}
 	}
 }
+
+func TestComparisonCoverage(t *testing.T) {
+	a := &Report{Schema: Schema, Run: Run{Baseline: "tar", Fingerprint: map[string]string{"sandbox": "local", "fixture_hash:S18": "a", "env_fs": "ext4"}}, Results: []runner.Result{{ScenarioID: "S18", Verdict: "PASS"}}}
+	b := *a
+	b.Results = []runner.Result{{ScenarioID: "S19", Verdict: "PASS"}}
+
+	rows, err := Compare(a, &b)
+	if err != nil || len(rows) != 2 || rows[0].Status != "MISSING" || rows[1].Status != "NEW" {
+		t.Fatalf("coverage: %v %v", rows, err)
+	}
+
+	b.Results = a.Results
+	b.Run.Fingerprint = map[string]string{"sandbox": "local", "fixture_hash:S18": "a", "env_fs": "tmpfs"}
+
+	rows, err = Compare(a, &b)
+	if err != nil || len(rows) != 1 || rows[0].Status != "INCOMPARABLE" {
+		t.Fatalf("filesystem: %v %v", rows, err)
+	}
+
+	b.Results = append(b.Results, b.Results[0])
+	if _, err := Compare(a, &b); err == nil {
+		t.Fatal("duplicate case accepted")
+	}
+}
