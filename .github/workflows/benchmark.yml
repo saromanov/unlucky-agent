@@ -42,3 +42,33 @@ jobs:
           path: out/reports
           retention-days: 30
           if-no-files-found: error
+  record:
+    needs: measure
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: actions/download-artifact@v8
+        with:
+          name: leaderboard-reports
+          path: out/reports
+      - run: make build
+      - name: Save compact results on the benchmark-history branch
+        env:
+          LANE: ${{ github.event_name == 'push' && 'light' || 'weekly' }}
+        run: |
+          if git show-ref --verify --quiet refs/remotes/origin/benchmark-history; then
+            git worktree add --detach out/history origin/benchmark-history
+          else
+            git worktree add --orphan -b benchmark-history out/history
+          fi
+          python3 ops/history.py out/history out/reports "$LANE" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+          git -C out/history add -- "$LANE" runs
+          git -C out/history -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Record $LANE benchmark $GITHUB_RUN_ID"
+          git -C out/history push origin HEAD:refs/heads/benchmark-history
