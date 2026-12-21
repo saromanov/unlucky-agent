@@ -54,7 +54,7 @@ jobs:
           python3 ops/history-site.py out/history site
           python3 ops/journal.py site
           mv site/wiki out/wiki
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         if: env.READY == 'yes'
       - uses: actions/upload-pages-artifact@v3
         if: env.READY == 'yes'
