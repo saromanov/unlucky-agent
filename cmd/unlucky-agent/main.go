@@ -43,12 +43,15 @@ func main() {
 	}
 }
 
-func cmdScenariosList(dir string) error {
+func cmdScenariosList(dir string, light bool) error {
 	list, err := scenario.LoadDir(dir)
 	if err != nil {
 		return err
 	}
 
+	if light {
+		list = lightScenarios(list)
+	}
 	for _, s := range list {
 		fmt.Printf("%s  %-10s %-14s %s\n", s.ID, s.Group, s.Tiers, s.Title)
 	}
@@ -323,7 +326,10 @@ func cmdRun(opts *runOptions) error {
 
 	scenarios = skipScenarios(scenarios, opts.skip)
 	if opts.light {
-		scenarios = slices.DeleteFunc(scenarios, func(s *scenario.Scenario) bool { return s.Resources.DiskMB > 1024 || s.Resources.MemoryMB > 1024 })
+		scenarios = lightScenarios(scenarios)
+		if len(scenarios) == 0 {
+			return errors.New("no lightweight scenarios selected")
+		}
 	}
 
 	if shardCount > 0 {
@@ -1067,4 +1073,8 @@ func writeOutcome(dir string, outcome reproduce.Outcome) error {
 	data = append(data, '\n')
 
 	return os.WriteFile(filepath.Join(dir, "reproduce.json"), data, 0o644)
+}
+
+func lightScenarios(scenarios []*scenario.Scenario) []*scenario.Scenario {
+	return slices.DeleteFunc(scenarios, func(s *scenario.Scenario) bool { return s.Resources.DiskMB > 1024 || s.Resources.MemoryMB > 1024 })
 }

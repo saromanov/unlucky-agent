@@ -143,15 +143,17 @@ func newScenariosCmd() *cobra.Command {
 
 	dir := "scenarios"
 
+	var light bool
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List the scenarios",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return cmdScenariosList(dir)
+			return cmdScenariosList(dir, light)
 		},
 	}
 	list.Flags().StringVar(&dir, "dir", "scenarios", "scenario directory")
+	list.Flags().BoolVar(&light, "light", false, "list only lightweight scenarios")
 
 	validate := &cobra.Command{
 		Use:   "validate",
