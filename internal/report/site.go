@@ -123,9 +123,10 @@ type siteData struct {
 }
 
 var siteFuncs = template.FuncMap{
-	"recall":   func(v float64) string { return fmt.Sprintf("%.3f", v) },
-	"bytes":    humanBytes,
-	"duration": humanDuration,
+	"sampleLines": sampleLines,
+	"recall":      func(v float64) string { return fmt.Sprintf("%.3f", v) },
+	"bytes":       humanBytes,
+	"duration":    humanDuration,
 }
 
 func LoadInput(path string) (*Report, error) {
@@ -928,7 +929,7 @@ const siteIndexTmpl = `<!doctype html>
 {{range .Rows}}<tr id="result-{{.ID}}">
 <td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span>{{if .Title}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</td>
 <td class="group">{{.Group}}</td>
-{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody" id="{{.Anchor}}"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail"><a href="#{{.Anchor}}">Permalink</a><p>Protected paths kept {{.Preservation}}</p>{{if .States}}<p>Selected paths · type, mode and digest prefix · — means absent</p><table><thead><tr><th>Path</th><th>Before</th><th>Damaged</th><th>Expected</th><th>Actual</th></tr></thead><tbody>{{range .States}}<tr><th>{{.Path}}</th><td>{{or .Before "—"}}</td><td>{{or .Damaged "—"}}</td><td>{{or .Expected "—"}}</td><td>{{if ne .Expected .Actual}}<mark>{{or .Actual "—"}}</mark>{{else}}{{or .Actual "—"}}{{end}}</td></tr>{{end}}</tbody></table>{{end}}{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
+{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody" id="{{.Anchor}}"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail"><a href="#{{.Anchor}}">Permalink</a><p>Protected paths kept {{.Preservation}}</p>{{if .States}}<p>Selected paths · type, mode and digest prefix · — means absent. Highlighted lines compare public fixture samples by position.</p><table><thead><tr><th>Path</th><th>Before</th><th>Damaged</th><th>Expected</th><th>Actual</th></tr></thead><tbody>{{range .States}}<tr><th>{{.Path}}</th><td>{{or .Before "—"}}{{range sampleLines .Before .Before}}<code style="display:block;white-space:pre">{{if .Changed}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}</code>{{end}}</td><td>{{or .Damaged "—"}}{{range sampleLines .Damaged .Before}}<code style="display:block;white-space:pre">{{if .Changed}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}</code>{{end}}</td><td>{{or .Expected "—"}}{{range sampleLines .Expected .Actual}}<code style="display:block;white-space:pre">{{if .Changed}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}</code>{{end}}{{range sampleLines .Actual .Expected}}<code style="display:block;white-space:pre">{{if .Changed}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}</code>{{end}}</td><td>{{if ne .Expected .Actual}}<mark>{{or .Actual "—"}}</mark>{{else}}{{or .Actual "—"}}{{end}}</td></tr>{{end}}</tbody></table>{{end}}{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
 </tr>{{end}}
 </tbody>
 </table>
