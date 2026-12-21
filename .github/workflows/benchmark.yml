@@ -69,6 +69,6 @@ jobs:
             git worktree add --orphan -b benchmark-history out/history
           fi
           python3 ops/history.py out/history out/reports "$LANE" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
-          git -C out/history add -- "$LANE" runs
+          git -C out/history add -- "$LANE" runs latest
           git -C out/history -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Record $LANE benchmark $GITHUB_RUN_ID"
           git -C out/history push origin HEAD:refs/heads/benchmark-history

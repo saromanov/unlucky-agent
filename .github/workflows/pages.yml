@@ -10,7 +10,6 @@ on:
     paths: ['docs/**', 'experiments/**', 'ops/*site.py', 'ops/journal.py', '.github/workflows/pages.yml']
 permissions:
   contents: read
-  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -25,36 +24,41 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Check for the first successful benchmark
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/branches?per_page=100" --paginate --jq '.[].name' > "$RUNNER_TEMP/branches"
+          if grep -Fxq benchmark-history "$RUNNER_TEMP/branches"; then
+            echo "READY=yes" >> "$GITHUB_ENV"
+          else
+            echo "Waiting for the first benchmark" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v7
+        if: env.READY == 'yes'
         with:
           ref: benchmark-history
           path: out/history
           persist-credentials: false
       - uses: actions/setup-go@v7
+        if: env.READY == 'yes'
         with:
           go-version: stable
-      - name: Find the recorded benchmark
-        id: latest
-        run: |
-          run=$(ls out/history/runs | sort -V | tail -1)
-          echo "id=${run%%-*}" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v8
-        with:
-          name: leaderboard-reports
-          path: out/reports
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.latest.outputs.id }}
       - name: Build leaderboard and history
+        if: env.READY == 'yes'
         run: |
           make build
           args=()
-          for report in out/reports/*.json; do args+=(-in "$report"); done
+          for report in out/history/latest/*.json; do args+=(-in "$report"); done
           bin/unlucky-agent report site "${args[@]}" -out site -dir scenarios
           python3 ops/history-site.py out/history site
           python3 ops/journal.py site
           mv site/wiki out/wiki
       - uses: actions/configure-pages@v5
+        if: env.READY == 'yes'
       - uses: actions/upload-pages-artifact@v3
+        if: env.READY == 'yes'
         with:
           path: site
       - uses: actions/deploy-pages@v4
+        if: env.READY == 'yes'
