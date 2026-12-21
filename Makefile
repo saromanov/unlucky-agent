@@ -2,7 +2,7 @@ BIN := bin/unlucky-agent
 PKG := ./...
 VERSION ?= 0.4.0
 LDFLAGS := -s -w -X main.version=$(VERSION)
-GOFUMPT := go run mvdan.cc/gofumpt@latest
+GOFUMPT := go run mvdan.cc/gofumpt@v0.12.0
 
 .PHONY: all build test race vet fmt fmt-check lint cover ci run-mvp image-sandbox clean
 

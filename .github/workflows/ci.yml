@@ -30,7 +30,7 @@ jobs:
 
       - name: gofumpt
         run: |
-          files=$(go run mvdan.cc/gofumpt@latest -l .)
+          files=$(go run mvdan.cc/gofumpt@v0.12.0 -l .)
           if [ -n "$files" ]; then
             echo "$files"
             exit 1
@@ -74,7 +74,7 @@ jobs:
 
       - name: gofumpt
         run: |
-          files=$(go run mvdan.cc/gofumpt@latest -l .)
+          files=$(go run mvdan.cc/gofumpt@v0.12.0 -l .)
           if [ -n "$files" ]; then
             echo "$files"
             exit 1
