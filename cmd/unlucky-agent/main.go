@@ -24,7 +24,7 @@ import (
 )
 
 // version is injected at build time via -ldflags.
-var version = "0.2.0-dev"
+var version = "0.4.0"
 
 var errOutdated = errors.New("report outdated")
 

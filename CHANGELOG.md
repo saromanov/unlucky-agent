@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0]
+
+- Add continuous recovery tracking and offline diagnostics.
+
 ## [0.3.0] - 2026-12-15
 
 - Weekly agent tests start with a live Codex trial. In one run, Codex reversed an accidental rename and preserved staged, unstaged and untracked work.
