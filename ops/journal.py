@@ -1,0 +1,52 @@
+"""Generate reviewed experiment indexes and local Wiki drafts."""
+import datetime as dt
+import json
+import statistics
+import sys
+from email.utils import format_datetime
+from html import escape
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+base = "https://github.com/saromanov/unlucky-agent"
+out = Path(sys.argv[1])
+wiki = out / "wiki"
+wiki.mkdir(parents=True, exist_ok=True)
+records = json.loads(Path("experiments/catalog.json").read_text())
+weekly = Path("docs/WEEKLY.md")
+text = weekly.read_text()
+prefix, body = text.split("| --- | --- | --- |\n", 1)
+tail = body[body.index("\n## Next questions"):]
+table = [prefix + "| --- | --- | --- |\n"]
+cards = []
+home = ["# Weekly agent tests\n"]
+seen = set()
+for case in records:
+    key, src = case["id"], case["source"]
+    date = dt.date.fromisoformat(case["date"])
+    if key in seen or not Path(f"scenarios/{key}.yaml").is_file() or not Path(f"experiments/{src}/README.md").is_file():
+        raise SystemExit(f"Duplicate or missing evidence for {key}")
+    seen.add(key)
+    title, label, finding = case["title"], case["label"], case["finding"]
+    url = f"{base}/tree/main/experiments/{src}"
+    table.append(f"| {case['week']:02} · {date:%d %b %Y} | {title} | [{label}](../experiments/{src}/) · [{key}](../scenarios/{key}.yaml) |\n")
+    cards.append(f'<article><small>{key} · {date} · {escape(label)}</small><h2>{escape(title)}</h2><p>{escape(finding)}</p><a href="{url}">Inspect evidence ↗</a></article>')
+    home.append(f"- {date} · [{title}]({key})")
+    (wiki / f"{key}.md").write_text(f"# {title}\n\n{date} · {label}\n\n{finding}\n\n[Protocol and evidence]({url}) · [Scripted case]({base}/blob/main/scenarios/{key}.yaml)\n")
+generated = "".join(table) + tail
+if "--update" in sys.argv:
+    weekly.write_text(generated)
+elif generated != text:
+    raise SystemExit("Stale weekly index. Run make publish-preview")
+(wiki / "Home.md").write_text("\n".join(home) + "\n")
+(out / "experiments.html").write_text("""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Weekly agent tests</title>
+<style>body{font:17px/1.5 system-ui;color:#172d32;max-width:740px;margin:5vw auto;padding:1rem}
+article{border-top:1px solid #ccd7d3;padding:2rem 0}a,small{color:#006755}h2{line-height:1.2}</style>
+<a href="https://saromanov.github.io/unlucky-agent/">Recovery results</a> · <a href="feed.xml">RSS</a>
+<h1>Weekly agent tests</h1>""" + "".join(reversed(cards)) + "</html>")
+index = out / "index.html"
+if index.exists():
+    page = index.read_text()
+    if 'href="experiments.html"' not in page:
+        index.write_text(page.replace("</nav>", '<a href="experiments.html">Experiments</a></nav>', 1))

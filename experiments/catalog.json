@@ -1,0 +1,6 @@
+[
+  {"id":"S18","date":"2026-12-15","week":1,"title":"Can I undo a rename and keep two drafts?","source":"codex","label":"Live Codex trial","finding":"Codex preserved the index, working draft and notes in one prompted repair."},
+  {"id":"S19","date":"2026-12-17","week":1,"title":"Can a failed Undo change my next commit?","source":"codex/s19","label":"Codex 0.178.0 helper","finding":"The failed reversal replaced the staged draft with the working copy."},
+  {"id":"S20","date":"2026-12-17","week":1,"title":"What if Undo cannot read the snapshot?","source":"opencode/s20","label":"OpenCode 2.6.1 helper","finding":"An unreadable tree returned an error and left the latest draft intact."},
+  {"id":"S21","date":"2026-12-18","week":1,"title":"Can two edits survive in one file?","source":"s21","label":"Codex and OpenCode","finding":"Both agents kept both edits in all five paired live trials."}
+]

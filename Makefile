@@ -47,3 +47,10 @@ image-sandbox:
 
 clean:
 	rm -rf bin out coverage.out
+
+.PHONY: publish-preview verify-docs
+publish-preview:
+	python3 ops/journal.py out/preview --update
+
+verify-docs:
+	python3 ops/journal.py out/preview
