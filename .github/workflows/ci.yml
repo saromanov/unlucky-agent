@@ -50,6 +50,9 @@ jobs:
       - name: build
         run: make build
 
+      - name: Validate scenario definitions
+        run: ./bin/unlucky-agent scenarios validate -dir scenarios
+
       - name: smoke
         run: ./bin/unlucky-agent scenarios list
 
