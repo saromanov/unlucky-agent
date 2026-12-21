@@ -202,12 +202,16 @@ func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	controls := 0
+
 	for _, s := range catalog {
 		if !s.Resources.OracleControl {
 			continue
 		}
+
 		controls++
+
 		id := s.ID
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
@@ -217,6 +221,7 @@ func TestOracleMatrixPerfectVsNone(t *testing.T) {
 			t.Fatalf("none must fail %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
 	}
+
 	if controls == 0 {
 		t.Fatal("no oracle controls selected")
 	}
@@ -1431,11 +1436,13 @@ func TestBarrierScenarioSkipsWithoutFlock(t *testing.T) {
 
 func TestRenameEvidence(t *testing.T) {
 	needGit(t)
+
 	r := runScenario(t, "S18", "cp-r")
 	for _, row := range r.States {
 		if row.Path == "work/docs/guide.md" && row.Before != "" && row.Actual == row.Before && row.Expected != row.Actual && row.Expected != "" {
 			return
 		}
 	}
+
 	t.Fatalf("missing overwritten draft: %+v", r.States)
 }

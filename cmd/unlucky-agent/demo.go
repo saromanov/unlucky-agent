@@ -10,33 +10,41 @@ import (
 
 func newDemoCmd() *cobra.Command {
 	var compare bool
+
 	c := &cobra.Command{Use: "demo", Short: "Run the bundled rename test in a disposable directory", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		dir, err := os.MkdirTemp("", "unlucky-demo-")
 		if err != nil {
 			return err
 		}
 		defer os.RemoveAll(dir)
+
 		path := filepath.Join(dir, "S18.yaml")
 		if err := os.WriteFile(path, []byte(demoCase), 0o600); err != nil {
 			return err
 		}
+
 		tools := []string{"tar"}
 		if compare {
 			tools = append(tools, "cp-r", "perfect", "none")
 		}
+
 		for _, tool := range tools {
 			out := filepath.Join(dir, tool)
 			if err := cmdRun(&runOptions{scenario: path, baselineName: tool, outDir: out, repeat: 1, sandboxMode: "local", timeout: 2 * time.Minute}); err != nil {
 				return err
 			}
+
 			if err := explain(cmd.OutOrStdout(), filepath.Join(out, "report.json")); err != nil {
 				return err
 			}
 		}
+
 		cmd.Println("Demo complete. Temporary reports will be removed.")
+
 		return nil
 	}}
 	c.Flags().BoolVar(&compare, "compare", false, "also run cp-r and both oracle controls")
+
 	return c
 }
 

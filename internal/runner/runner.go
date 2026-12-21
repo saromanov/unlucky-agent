@@ -712,6 +712,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 
 	res.Clobbered = len(diff.Clobbered)
+
 	res.States, err = pathStates(res, damageDiff, pol, clobberSource)
 	if err != nil {
 		return nil, err

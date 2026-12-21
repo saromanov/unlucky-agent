@@ -144,6 +144,7 @@ func newScenariosCmd() *cobra.Command {
 	dir := "scenarios"
 
 	var light bool
+
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List the scenarios",

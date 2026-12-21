@@ -174,11 +174,13 @@ func classify(res *Result, b, o manifest.Entry, matched bool, pol Policy) {
 // paths whose content was destroyed by the rollback.
 func Clobber(postEditPath, restoredPath string, pol Policy) ([]Change, error) {
 	changes, _, err := Preservation(postEditPath, restoredPath, pol)
+
 	return changes, err
 }
 
 func Preservation(postEditPath, restoredPath string, pol Policy) ([]Change, int, error) {
 	checked := 0
+
 	post, err := loadEntries(postEditPath)
 	if err != nil {
 		return nil, 0, err

@@ -52,6 +52,7 @@ func cmdScenariosList(dir string, light bool) error {
 	if light {
 		list = lightScenarios(list)
 	}
+
 	for _, s := range list {
 		fmt.Printf("%s  %-10s %-14s %s\n", s.ID, s.Group, s.Tiers, s.Title)
 	}
