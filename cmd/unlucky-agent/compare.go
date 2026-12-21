@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func newCompareCmd() *cobra.Command {
-	var strict bool
+	var strict, asJSON bool
 
 	c := &cobra.Command{Use: "diff PREVIOUS CURRENT", Short: "Compare recovery outcomes", Args: cobra.ExactArgs(2), RunE: func(cmd *cobra.Command, args []string) error {
 		a, err := report.Load(args[0])
@@ -29,10 +30,18 @@ func newCompareCmd() *cobra.Command {
 
 		failed := false
 
-		cmd.Println("Case  Before  After  Status  Changes")
+		if asJSON {
+			if err := json.NewEncoder(cmd.OutOrStdout()).Encode(rows); err != nil {
+				return err
+			}
+		} else {
+			cmd.Println("Case  Before  After  Status  Changes")
+		}
 
 		for _, d := range rows {
-			fmt.Fprintf(cmd.OutOrStdout(), "%s %s -> %s %s %s\n", d.ID, d.Before, d.After, d.Status, d.Metrics)
+			if !asJSON {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s %s -> %s %s %s\n", d.ID, d.Before, d.After, d.Status, d.Metrics)
+			}
 
 			switch d.Status {
 			case "REGRESSION", "MISSING", "UNSTABLE", "UNVERIFIED", "INCOMPARABLE":
@@ -46,6 +55,7 @@ func newCompareCmd() *cobra.Command {
 
 		return nil
 	}}
+	c.Flags().BoolVar(&asJSON, "json", false, "emit machine-readable changes")
 	c.Flags().BoolVar(&strict, "strict", false, "fail on regressions or incomplete comparisons")
 
 	return c
