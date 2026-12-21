@@ -1,0 +1,44 @@
+name: benchmark
+on:
+  schedule:
+    - cron: '15 2 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['cmd/**', 'internal/**', 'scenarios/**', 'adapters.yaml', 'go.*', 'ops/benchmark.sh', '.github/workflows/benchmark.yml']
+permissions:
+  contents: read
+concurrency:
+  group: benchmark
+  cancel-in-progress: false
+jobs:
+  measure:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      HEAVY: ${{ github.event_name != 'push' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: make build && bin/unlucky-agent doctor
+      - name: Measure tools sequentially on the same host
+        run: |
+          for tool in cp-r tar gitshadow gitrepo cline; do
+            if ! bash ops/benchmark.sh "$tool" >> "$GITHUB_STEP_SUMMARY"; then
+              echo "::warning::$tool unavailable, see benchmark logs"
+              echo "### $tool UNAVAILABLE · benchmark failed" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          test -s out/reports/cp-r.json && test -s out/reports/tar.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: leaderboard-reports
+          path: out/reports
+          retention-days: 30
+          if-no-files-found: error
