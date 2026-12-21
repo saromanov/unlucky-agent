@@ -191,8 +191,9 @@ type Limits struct {
 
 // Resources holds resource limits.
 type Resources struct {
-	DiskMB   int `yaml:"disk_mb"`
-	MemoryMB int `yaml:"memory_mb"`
+	OracleControl bool `yaml:"oracle_control,omitempty"`
+	DiskMB        int  `yaml:"disk_mb"`
+	MemoryMB      int  `yaml:"memory_mb"`
 }
 
 // Load reads a scenario with strict field checking.

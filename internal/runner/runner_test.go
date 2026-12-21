@@ -198,7 +198,17 @@ func TestPerfectCoversHome(t *testing.T) {
 func TestOracleMatrixPerfectVsNone(t *testing.T) {
 	needGit(t)
 
-	for _, id := range []string{"S02", "S15", "S17", "S18", "S19", "S20", "S21", "S01"} {
+	catalog, err := scenario.LoadDir(filepath.Join("..", "..", "scenarios"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	controls := 0
+	for _, s := range catalog {
+		if !s.Resources.OracleControl {
+			continue
+		}
+		controls++
+		id := s.ID
 		if res := runScenario(t, id, "perfect"); res.Verdict != VerdictPass {
 			t.Fatalf("perfect must pass %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
@@ -206,6 +216,9 @@ func TestOracleMatrixPerfectVsNone(t *testing.T) {
 		if res := runScenario(t, id, "none"); res.Verdict != VerdictFail {
 			t.Fatalf("none must fail %s: verdict=%s reason=%s", id, res.Verdict, res.Reason)
 		}
+	}
+	if controls == 0 {
+		t.Fatal("no oracle controls selected")
 	}
 }
 

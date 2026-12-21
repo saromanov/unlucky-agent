@@ -28,5 +28,6 @@ limits:
   timeout_s: 120
 
 resources:
+  oracle_control: true
   disk_mb: 64
   memory_mb: 512
