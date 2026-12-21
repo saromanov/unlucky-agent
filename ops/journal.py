@@ -50,3 +50,19 @@ if index.exists():
     page = index.read_text()
     if 'href="experiments.html"' not in page:
         index.write_text(page.replace("</nav>", '<a href="experiments.html">Experiments</a></nav>', 1))
+
+feed = ET.Element("rss", version="2.0")
+channel = ET.SubElement(feed, "channel")
+ET.SubElement(channel, "title").text = "Unlucky Agent · Weekly tests"
+ET.SubElement(channel, "link").text = "https://saromanov.github.io/unlucky-agent/experiments.html"
+ET.SubElement(channel, "description").text = "Reviewed agent trials and helper checks"
+for case in reversed(records):
+    item = ET.SubElement(channel, "item")
+    url = f"{base}/tree/main/experiments/{case['source']}"
+    ET.SubElement(item, "title").text = case["title"]
+    ET.SubElement(item, "link").text = url
+    ET.SubElement(item, "guid").text = url
+    ET.SubElement(item, "description").text = case["label"] + " · " + case["finding"]
+    day = dt.datetime.fromisoformat(case["date"]).replace(tzinfo=dt.timezone.utc)
+    ET.SubElement(item, "pubDate").text = format_datetime(day, usegmt=True)
+ET.ElementTree(feed).write(out / "feed.xml", encoding="utf-8", xml_declaration=True)

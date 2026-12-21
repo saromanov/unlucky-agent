@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['docs/**', 'experiments/**', 'ops/*site.py', '.github/workflows/pages.yml']
+    paths: ['docs/**', 'experiments/**', 'ops/*site.py', 'ops/journal.py', '.github/workflows/pages.yml']
 permissions:
   contents: read
   actions: read
@@ -51,6 +51,8 @@ jobs:
           for report in out/reports/*.json; do args+=(-in "$report"); done
           bin/unlucky-agent report site "${args[@]}" -out site -dir scenarios
           python3 ops/history-site.py out/history site
+          python3 ops/journal.py site
+          mv site/wiki out/wiki
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
