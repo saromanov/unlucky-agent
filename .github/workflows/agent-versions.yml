@@ -50,10 +50,13 @@ jobs:
           else
             python3 ops/probe.py "$AGENT" "$TAG" "$SHA"
           fi
-          python3 ops/helper-summary.py "$AGENT" >> "$GITHUB_STEP_SUMMARY"
+          python3 ops/helper-summary.py "$AGENT" > "$AGENT.md"
+          cat "$AGENT.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: helper-${{ matrix.agent }}
-          path: ${{ matrix.agent }}.json
+          path: |
+            ${{ matrix.agent }}.json
+            ${{ matrix.agent }}.md
           retention-days: 30
           if-no-files-found: error
