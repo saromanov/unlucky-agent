@@ -10,15 +10,23 @@ I’m [Sergey Romanov](https://github.com/saromanov). Every week I publish a new
 
 ## Try it without an AI account
 
-On Linux with Git and GNU tar, download your CPU’s archive and `checksums.txt` from [v0.3.0](https://github.com/saromanov/unlucky-agent/releases/tag/v0.3.0). Run these commands in a disposable directory (replace `amd64` with `arm64` on ARM).
+With Go, Git and GNU tar installed, build 0.4.0 from this checkout and run the offline demo.
 
 ```sh
-sha256sum --ignore-missing --check checksums.txt
-tar -xzf unlucky-agent_0.3.0_linux_amd64.tar.gz
-./unlucky-agent run -scenario scenarios/S18.yaml -baseline tar -repeat 1 -out out/rename
+make build
+./bin/unlucky-agent demo --compare
+```
+
+The demo compares tar, cp-r, perfect and none. Its temporary reports are removed on exit. To keep evidence, use the following commands in a disposable checkout. Release archives include the scenario catalog. Verify the archive against the published checksums before extracting it.
+
+```sh
+./bin/unlucky-agent run -scenario scenarios/S18.yaml -baseline tar -repeat 1 -out out/rename
+./bin/unlucky-agent explain out/rename/report.json
 ```
 
 **Expect FAIL.** The archive restored every required file (`recall 1.000`) and overwrote one newer edit (`clobbered 1`). Inspect the files in `out/rename/` to see what changed.
+
+To compare two runs of the same tool, use `./bin/unlucky-agent report diff previous.json current.json`. See [continuous checks](docs/AUTOMATION.md) for scheduling, history and publication.
 
 The local runner executes shell commands without isolation. Review unfamiliar scenarios before running them.
 

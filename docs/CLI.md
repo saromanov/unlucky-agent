@@ -210,3 +210,36 @@ the pre-flight guard and the host canary.
 ## License
 
 MIT.
+
+## Recovery diagnostics in 0.4.0
+
+```sh
+./bin/unlucky-agent demo --compare
+./bin/unlucky-agent explain out/rename/report.json
+./bin/unlucky-agent report diff previous.json current.json --strict
+./bin/unlucky-agent report diff previous.json current.json --json
+./bin/unlucky-agent scenarios list --light
+```
+
+The bundled S18 demo runs once per strategy in a temporary directory. It uses tar by default.
+Use a normal run to retain the reports. An expected recovery FAIL does not make the demo command fail.
+
+Diff matches scenario IDs within one baseline. It checks schema, platform, sandbox, repeat count,
+fixture hashes, seeds and environment details including filesystem and external tool versions.
+CPU, core count, memory, kernel and Go or CLI version changes suppress cost deltas.
+A matching fingerprint remains a proxy for comparable hardware. Repeated runs retain the
+first trial's metrics and flag divergent verdicts. Do not treat timings as averages.
+
+Strict mode returns a nonzero exit code for REGRESSION, MISSING, INCOMPARABLE, UNSTABLE or
+UNVERIFIED. A newly measured case is NEW. A drop in recall or an increase in overwritten paths
+counts as a regression even when both verdicts are FAIL. Review ERROR and skip outcomes separately.
+The optional JSON array has ID, Before, After, Status and Metrics fields.
+
+Protected paths kept counts entries selected by the preservation policy. A missing denominator
+is shown as N/A. It measures paths, not individual edits within a file. Site details show up to
+24 selected paths for manifests up to 4 MiB each. Before is the checkpoint, Damaged includes any
+post-edit steps, Expected uses the applicable checkpoint or protected edit, and Actual is the
+restored state. The view highlights lines by position for recognized public fixture samples only.
+Other files show type, permission bits and a digest prefix. The oracle uses the full manifests.
+
+Use `run -all --light` to omit cases requesting more than 1024 MiB of disk or memory.

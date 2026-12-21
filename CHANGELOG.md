@@ -7,7 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.4.0]
 
-- Add continuous recovery tracking and offline diagnostics.
+- Compare compatible reports with `report diff`, including JSON output and strict regression checks.
+- Run a bundled offline demo, explain failures and inspect protected paths and four file states on the leaderboard.
+- Select lightweight tests by resources and verify matrix coverage, documentation and release archives.
+- Record weekly benchmark history and track Codex and OpenCode helper releases.
+- Generate an experiment index, RSS feed and Wiki drafts from reviewed observations.
 
 ## [0.3.0] - 2026-12-15
 
