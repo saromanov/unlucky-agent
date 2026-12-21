@@ -1428,3 +1428,14 @@ func TestBarrierScenarioSkipsWithoutFlock(t *testing.T) {
 		t.Fatalf("a barrier scenario without flock must be skipped: %s: %s", res.Verdict, res.Reason)
 	}
 }
+
+func TestRenameEvidence(t *testing.T) {
+	needGit(t)
+	r := runScenario(t, "S18", "cp-r")
+	for _, row := range r.States {
+		if row.Path == "work/docs/guide.md" && row.Before != "" && row.Actual == row.Before && row.Expected != row.Actual && row.Expected != "" {
+			return
+		}
+	}
+	t.Fatalf("missing overwritten draft: %+v", r.States)
+}

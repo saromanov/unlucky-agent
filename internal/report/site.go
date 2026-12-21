@@ -26,6 +26,8 @@ type siteInput struct {
 }
 
 type siteCell struct {
+	States       []runner.PathState
+	Anchor       string
 	Preservation string
 	Present      bool
 	Detail       bool
@@ -430,6 +432,7 @@ func siteCellFor(rep *Report, id string) siteCell {
 		}
 
 		cell := siteCell{
+			States: res.States, Anchor: "case-" + id + "-" + rep.Run.Baseline,
 			Preservation: Preservation(res),
 			Present:      true,
 			Detail:       res.Diff != nil || res.Reason != "" || res.Notes != "",
@@ -736,7 +739,7 @@ thead th{background:#f6f8fa}
 .cell.unmeasured .num{color:#8c959f}
 .badge{color:#9a6700;font-weight:700;cursor:help}
 .thesis{color:#1f2328;font-size:16px;margin:12px 0 0}
-.detail{margin-top:8px;max-width:320px;font-size:12px;color:#59636e;overflow-wrap:anywhere}
+.detail{overflow:auto;margin-top:8px;max-width:min(76vw,720px);font-size:12px;color:#59636e;overflow-wrap:anywhere}
 .detail p{margin:4px 0}
 .label{color:#59636e;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
 .empty{color:#8c959f;text-align:center}
@@ -925,7 +928,7 @@ const siteIndexTmpl = `<!doctype html>
 {{range .Rows}}<tr id="result-{{.ID}}">
 <td class="scenario" title="{{.Title}}"><span class="id">{{.ID}}</span>{{if .Title}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</td>
 <td class="group">{{.Group}}</td>
-{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail"><p>Protected paths kept {{.Preservation}}</p>{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
+{{range .Cells}}{{if .Present}}<td class="cell{{if .Unmeasured}} unmeasured{{end}}"{{if .Title}} title="{{.Title}}"{{end}}>{{if .Detail}}<details class="cellbody" id="{{.Anchor}}"><summary><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></summary><div class="detail"><a href="#{{.Anchor}}">Permalink</a><p>Protected paths kept {{.Preservation}}</p>{{if .States}}<p>Selected paths · type, mode and digest prefix · — means absent</p><table><thead><tr><th>Path</th><th>Before</th><th>Damaged</th><th>Expected</th><th>Actual</th></tr></thead><tbody>{{range .States}}<tr><th>{{.Path}}</th><td>{{or .Before "—"}}</td><td>{{or .Damaged "—"}}</td><td>{{or .Expected "—"}}</td><td>{{if ne .Expected .Actual}}<mark>{{or .Actual "—"}}</mark>{{else}}{{or .Actual "—"}}{{end}}</td></tr>{{end}}</tbody></table>{{end}}{{if .Reason}}<p><span class="label">reason</span>{{.Reason}}</p>{{end}}{{if .Notes}}<p><span class="label">notes</span>{{.Notes}}</p>{{end}}</div></details>{{else}}<div class="cellbody"><span class="verdict {{.Class}}">{{.Label}}</span>{{if .ReportedMismatch}}<sup class="badge" title="{{.ReportedTitle}}">!</sup>{{end}}<span class="num">{{recall .Recall}}</span><span class="num">{{.Clobbered}}</span></div>{{end}}</td>{{else}}<td class="cell empty">&mdash;</td>{{end}}{{end}}
 </tr>{{end}}
 </tbody>
 </table>
@@ -952,7 +955,7 @@ const siteIndexTmpl = `<!doctype html>
 </table>
 </section>
 {{end}}</main>
-</body>
+<script>function reveal(){const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target instanceof HTMLDetailsElement){target.open=true;target.scrollIntoView()}}addEventListener("hashchange",reveal);reveal()</script></body>
 </html>
 `
 

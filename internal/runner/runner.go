@@ -73,6 +73,7 @@ type Config struct {
 
 // Result is the outcome of a single run.
 type Result struct {
+	States            []PathState         `json:"states,omitempty"`
 	ScenarioID        string              `json:"scenario_id"`
 	Title             string              `json:"title"`
 	Baseline          string              `json:"baseline"`
@@ -711,6 +712,10 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 
 	res.Clobbered = len(diff.Clobbered)
+	res.States, err = pathStates(res, damageDiff, pol, clobberSource)
+	if err != nil {
+		return nil, err
+	}
 
 	if diff.Pass() && (!pol.RequireMeta || diff.MetaScore() == 1) {
 		res.Verdict = VerdictPass
