@@ -6,15 +6,21 @@ lab=$(mktemp -d)
 trap 'rm -rf -- "$lab"' EXIT
 cp "$(dirname "$0")/probe.rs" "$lab/"
 cd "$lab"
-base=https://raw.githubusercontent.com/openai/codex/1009efd55b938f3e7c7e04d2ca19e4e54b2d389d/codex-rs
+ref=${HELPER_COMMIT:-1009efd55b938f3e7c7e04d2ca19e4e54b2d389d}
+[[ $ref =~ ^[0-9a-f]{40}$ ]]
+base=https://raw.githubusercontent.com/openai/codex/$ref/codex-rs
 curl -fsSLo apply.rs "$base/git-utils/src/apply.rs"
 curl -fsSLo lib.rs "$base/git-utils/src/lib.rs"
 curl -fsSLo env.rs "$base/protocol/src/shell_environment.rs"
+if [[ $ref == 1009efd55b938f3e7c7e04d2ca19e4e54b2d389d ]]; then
 sha256sum -c <<'HASHES'
 564320065db5d3551d2ecff92cbfcbe83768cd565a6c9024bde037d963326fbe  apply.rs
 5c9adc5648e7bda2e4c79cb6cc6d03414d49e5d2ff42914376067216619ab13d  env.rs
 379f6b85f6ea19aab5d4c014819232e4e84aec62105923a40f5d5c511ec4ce2c  lib.rs
 HASHES
+else
+  sha256sum apply.rs env.rs lib.rs
+fi
 grep '^pub const SAFE_BARE_REPOSITORY_CONFIG:' lib.rs > config.rs
 sed -n '4,72p' env.rs > shell_environment.rs
 cat > Cargo.toml <<'TOML'

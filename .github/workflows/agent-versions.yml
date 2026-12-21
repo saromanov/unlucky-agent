@@ -1,0 +1,59 @@
+name: agent-versions
+on:
+  schedule:
+    - cron: '35 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency: helper-release-checks
+jobs:
+  helpers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - agent: codex
+            repo: openai/codex
+          - agent: opencode
+            repo: anomalyco/opencode
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Resolve release and previous results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ matrix.repo }}
+          AGENT: ${{ matrix.agent }}
+        run: |
+          tag=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          [[ $tag =~ ^(rust-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(gh api "repos/$REPO/commits/$tag" --jq .sha)
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=helper-$AGENT&per_page=5" --jq '[.artifacts[] | select(.expired == false)][0].workflow_run.id // empty')
+          if [[ -n "$id" ]]; then gh run download "$id" -n "helper-$AGENT" -D previous; fi
+      - name: Recheck changed releases and retry inconclusive runs
+        env:
+          AGENT: ${{ matrix.agent }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule && -f previous/$AGENT.json ]] &&
+             jq -e --arg sha "$SHA" '.commit == $sha and .verdict != "UNVERIFIED"' "previous/$AGENT.json" >/dev/null; then
+            cp "previous/$AGENT.json" .
+          else
+            python3 ops/probe.py "$AGENT" "$TAG" "$SHA"
+          fi
+          python3 ops/helper-summary.py "$AGENT" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: helper-${{ matrix.agent }}
+          path: ${{ matrix.agent }}.json
+          retention-days: 30
+          if-no-files-found: error
