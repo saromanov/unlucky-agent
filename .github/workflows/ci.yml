@@ -53,6 +53,9 @@ jobs:
       - name: Validate scenario definitions
         run: ./bin/unlucky-agent scenarios validate -dir scenarios
 
+      - name: Test offline report and journal publication
+        run: python3 ops/test-publication.py
+
       - name: smoke
         run: ./bin/unlucky-agent scenarios list
 
