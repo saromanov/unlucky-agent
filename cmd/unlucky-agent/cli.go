@@ -35,6 +35,7 @@ const rootLong = `unlucky-agent is a crash-test bench for rollback tools
   unlucky-agent version`
 
 type runOptions struct {
+	light        bool
 	scenario     string
 	baselineName string
 	outDir       string
@@ -229,6 +230,7 @@ func newRunCmd() *cobra.Command {
 	flags.DurationVar(&opts.timeout, "timeout", 5*time.Minute, "per-step timeout")
 	flags.IntVar(&opts.repeat, "repeat", 5, "consecutive runs per scenario; divergent verdicts become FLAKY")
 	flags.BoolVar(&opts.all, "all", false, "run every scenario from -dir")
+	flags.BoolVar(&opts.light, "light", false, "omit scenarios requesting more than 1 GiB of disk or memory")
 	flags.StringVar(&opts.dir, "dir", "scenarios", "scenario directory for -all")
 	flags.StringVar(&opts.sandboxMode, "sandbox", "local", "sandbox driver: local, docker, incus or cube")
 	flags.StringVar(&opts.image, "image", sandbox.DefaultImage, "sandbox image (docker driver)")

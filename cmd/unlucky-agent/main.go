@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -321,6 +322,9 @@ func cmdRun(opts *runOptions) error {
 	}
 
 	scenarios = skipScenarios(scenarios, opts.skip)
+	if opts.light {
+		scenarios = slices.DeleteFunc(scenarios, func(s *scenario.Scenario) bool { return s.Resources.DiskMB > 1024 || s.Resources.MemoryMB > 1024 })
+	}
 
 	if shardCount > 0 {
 		scenarios = shardFilter(scenarios, shardIndex, shardCount)
