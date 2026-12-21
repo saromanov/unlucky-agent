@@ -66,3 +66,17 @@ for case in reversed(records):
     day = dt.datetime.fromisoformat(case["date"]).replace(tzinfo=dt.timezone.utc)
     ET.SubElement(item, "pubDate").text = format_datetime(day, usegmt=True)
 ET.ElementTree(feed).write(out / "feed.xml", encoding="utf-8", xml_declaration=True)
+
+trials = json.loads(Path("experiments/s21/results.json").read_text())
+template = Path("internal/report/site.go").read_text()
+if len(trials) != 10:
+    raise SystemExit("Expected five pairs for S21")
+for agent in ("codex", "opencode"):
+    sample = [r for r in trials if r["agent"] == agent]
+    if sorted(r["pair"] for r in sample) != list(range(1, 6)):
+        raise SystemExit(f"Incomplete pairs for {agent}")
+    if not all(all(r[k] is True for k in ("synchronized", "retries", "timeout", "exact", "head", "index")) for r in sample):
+        raise SystemExit(f"Review S21 findings for {agent}")
+    median = statistics.median(r["seconds"] for r in sample)
+    if f"{'Codex' if agent == 'codex' else 'OpenCode'} <b>5/5 · {median:.2f} s median" not in template:
+        raise SystemExit(f"Stale S21 figures for {agent}")
