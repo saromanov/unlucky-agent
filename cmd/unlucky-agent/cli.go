@@ -16,6 +16,7 @@ const rootLong = `unlucky-agent is a crash-test bench for rollback tools
 
   unlucky-agent scenarios list|validate [-dir scenarios]
   unlucky-agent baselines
+  unlucky-agent explain out/report.json
   unlucky-agent manifest -root DIR [-name work] -o out.jsonl
   unlucky-agent diff -base a.jsonl -observed b.jsonl [-exclude glob]... [-require meta]
   unlucky-agent run -scenario scenarios/S02.yaml -baseline cp-r -out out/
@@ -90,6 +91,7 @@ func newRootCmd() *cobra.Command {
 	}
 
 	root.AddCommand(
+		newExplainCmd(),
 		newVersionCmd(),
 		newScenariosCmd(),
 		newBaselinesCmd(),
