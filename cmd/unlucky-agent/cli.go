@@ -24,6 +24,7 @@ const rootLong = `unlucky-agent is a crash-test bench for rollback tools
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox incus -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox cube -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1
+  unlucky-agent report diff previous.json current.json [--strict]
   unlucky-agent report render out/report.json [-o report.md]
   unlucky-agent report merge out/shard1/report.json out/shard2/report.json -o out/merged.json
   unlucky-agent report check out/report.json [-fail-on FLAKY,ERROR]
@@ -305,7 +306,7 @@ func newReportCmd() *cobra.Command {
 		},
 	}
 
-	cmd.AddCommand(newReportRenderCmd(), newReportMergeCmd(), newReportCheckCmd(), newReportSiteCmd())
+	cmd.AddCommand(newCompareCmd(), newReportRenderCmd(), newReportMergeCmd(), newReportCheckCmd(), newReportSiteCmd())
 
 	return cmd
 }
