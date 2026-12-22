@@ -50,3 +50,13 @@ Run `bash ops/verify-release.sh dist` on Linux amd64 after packaging. The releas
 publishes the same archives that passed verification. Download the matching release archive
 and checksums, run `sha256sum --ignore-missing --check checksums.txt`, extract it, then use
 `./unlucky-agent demo --compare` from the extracted directory.
+
+## Repository topics
+
+The discovery keywords live in [.github/topics.txt](../.github/topics.txt).
+Maintainers can apply them from the repository root with GitHub CLI. This preserves
+topics added in the GitHub UI.
+
+```sh
+gh repo edit saromanov/unlucky-agent --add-topic "$(paste -sd, .github/topics.txt)"
+```

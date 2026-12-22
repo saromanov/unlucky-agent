@@ -1,0 +1,15 @@
+ai-agents
+benchmark
+checkpoints
+cli
+coding-agents
+codex
+data-recovery
+developer-tools
+filesystem
+git
+golang
+opencode
+reproducibility
+rollback
+testing
