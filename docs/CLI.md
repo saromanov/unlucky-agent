@@ -92,7 +92,7 @@ The built-in `cline` adapter reproduces Cline Checkpoints (v3.26.0): the shadow 
 lives under `scratch` at `cline/checkpoints/<sha1 of the absolute work path>` with
 `core.worktree=work`, a checkpoint is `git add . --ignore-errors` plus a commit (nested `.git`
 directories are renamed to `<path>_disabled` for the duration of the add), and a restore is
-`git reset --hard`. It tracks the workspace only, so `home` is never captured. Honest boundaries:
+`git reset --hard`. The adapter copies the checkpoint index for each restore attempt to isolate interrupted writes. This retry behavior belongs to the adapter and does not establish how the Cline product handles interruption. It tracks the workspace only, so `home` is never captured. Honest boundaries:
 files matched by `.gitignore` and by the Cline exclude list written to `.git/info/exclude`
 (gitignored photos, media, archives, databases and secrets such as `*.env*`) are lost (S01);
 files outside the project are not covered (S02); files created after the checkpoint survive the

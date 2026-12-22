@@ -296,6 +296,10 @@ func clineWriteExcludes(gitdir string) error {
 }
 
 func clineGit(gitdir, dir string, args []string) (string, error) {
+	return clineGitIndex(gitdir, dir, "", args)
+}
+
+func clineGitIndex(gitdir, dir, index string, args []string) (string, error) {
 	full := append([]string{"-c", "core.autocrlf=false", "-c", "safe.directory=*"}, args...)
 
 	cmd := exec.Command("git", full...)
@@ -304,6 +308,9 @@ func clineGit(gitdir, dir string, args []string) (string, error) {
 	}
 
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	if index != "" {
+		cmd.Env = append(cmd.Env, "GIT_INDEX_FILE="+index)
+	}
 
 	if gitdir != "" {
 		cmd.Env = append(cmd.Env, "GIT_DIR="+gitdir)
@@ -422,7 +429,18 @@ func clineRestore(req request) response {
 		return response{Error: err.Error()}
 	}
 
-	if _, err := clineGit(gitdir, work, []string{"reset", "--hard", req.Checkpoint}); err != nil {
+	attempt, err := os.MkdirTemp(req.Scratch, "cline-restore-")
+	if err != nil {
+		return response{Error: err.Error()}
+	}
+	defer os.RemoveAll(attempt)
+
+	index := filepath.Join(attempt, "index")
+	if err := copyFile(filepath.Join(gitdir, "index"), index, 0o600); err != nil {
+		return response{Error: fmt.Sprintf("restore index: %v", err)}
+	}
+
+	if _, err := clineGitIndex(gitdir, work, index, []string{"reset", "--hard", req.Checkpoint}); err != nil {
 		return response{Error: fmt.Sprintf("restore reset: %v", err)}
 	}
 

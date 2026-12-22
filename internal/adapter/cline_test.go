@@ -362,3 +362,37 @@ func TestClineNestedGitDirectorySurvivesCheckpoint(t *testing.T) {
 		t.Fatalf("tracked file inside the nested repository not restored, got %q", got)
 	}
 }
+
+func TestClineRetryKeepsExistingIndexLock(t *testing.T) {
+	gitAvailable(t)
+	work, home, scratch := clineFixture(t)
+	writeTree(t, work, map[string]string{"draft": "before"})
+	req := request{Work: work, Home: home, Scratch: scratch}
+
+	cp := clineCheckpoint(req)
+	if !cp.OK {
+		t.Fatal(cp.Error)
+	}
+
+	req.Checkpoint = cp.Data["checkpoint"]
+
+	root, gitdir, _, _, err := clinePaths(scratch, work)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if filepath.Dir(gitdir) != root {
+		t.Fatal("unexpected shadow directory")
+	}
+
+	writeTree(t, gitdir, map[string]string{"index.lock": "other attempt"})
+	writeTree(t, work, map[string]string{"draft": "after"})
+
+	if res := clineRestore(req); !res.OK {
+		t.Fatal(res.Error)
+	}
+
+	if mustRead(t, filepath.Join(work, "draft")) != "before" || mustRead(t, filepath.Join(gitdir, "index.lock")) != "other attempt" {
+		t.Fatal("restore changed the lock or failed to recover the draft")
+	}
+}
