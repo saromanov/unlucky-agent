@@ -213,6 +213,8 @@ MIT.
 
 ## Recovery diagnostics in 0.4.0
 
+![The tar restore recovered all four required paths but overwrote the latest edit to docs/guide.md.](media/lost-draft.png)
+
 ```sh
 ./bin/unlucky-agent demo --compare
 ./bin/unlucky-agent explain out/rename/report.json

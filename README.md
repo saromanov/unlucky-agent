@@ -26,7 +26,7 @@ The demo compares tar, cp-r, perfect and none. Its temporary reports are removed
 ./bin/unlucky-agent explain out/rename/report.json
 ```
 
-**Expect FAIL.** The archive restored every required file (`recall 1.000`) and overwrote one newer edit (`clobbered 1`). Inspect the files in `out/rename/` to see what changed.
+**Expect FAIL.** The archive restored every required file (`recall 1.000`) and overwrote one newer edit (`clobbered 1`). [See the lost draft in the report](docs/media/lost-draft.png) or inspect the files in `out/rename/` to see what changed.
 
 To compare two runs of the same tool, use `./bin/unlucky-agent report diff previous.json current.json`. See [continuous checks](docs/AUTOMATION.md) for scheduling, history and publication.
 

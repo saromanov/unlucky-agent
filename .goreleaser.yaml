@@ -26,6 +26,8 @@ archives:
       - LICENSE
       - scenarios/*.yaml
       - docs/media/demo.gif
+      - docs/media/lost-draft.png
+      - docs/*.md
 
 checksum:
   name_template: checksums.txt
