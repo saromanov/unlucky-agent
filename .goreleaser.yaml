@@ -25,6 +25,7 @@ archives:
       - README.md
       - LICENSE
       - scenarios/*.yaml
+      - docs/media/demo.gif
 
 checksum:
   name_template: checksums.txt

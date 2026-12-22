@@ -17,6 +17,8 @@ make build
 ./bin/unlucky-agent demo --compare
 ```
 
+![S18 demo summary. Tar and cp-r recover four paths but overwrite the draft. Only the perfect control passes.](docs/media/demo.gif)
+
 The demo compares tar, cp-r, perfect and none. Its temporary reports are removed on exit. To keep evidence, use the following commands in a disposable checkout. Release archives include the scenario catalog. Verify the archive against the published checksums before extracting it.
 
 ```sh

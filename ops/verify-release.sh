@@ -10,7 +10,7 @@ for os in linux darwin; do
     [[ ${#files[@]} == 1 && -f ${files[0]} ]]
     grep -Fq "  ${files[0]}" checksums.txt
     tar tzf "${files[0]}" > "$temp/list"
-    for file in unlucky-agent README.md LICENSE scenarios/S18.yaml; do
+    for file in unlucky-agent README.md LICENSE docs/media/demo.gif scenarios/S18.yaml; do
       grep -Fxq "$file" "$temp/list"
     done
   done
