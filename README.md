@@ -10,7 +10,9 @@ I’m [Sergey Romanov](https://github.com/saromanov). Every week I publish a new
 
 ## Try it without an AI account
 
-With Go, Git and GNU tar installed, build 0.4.0 from this checkout and run the offline demo.
+Download the [latest release](https://github.com/saromanov/unlucky-agent/releases/latest) for Linux or macOS (amd64 or arm64). Verify the archive against `checksums.txt`, extract it in a disposable directory and run `./unlucky-agent demo --compare` with Git and GNU tar installed.
+
+To build 0.4.0 from source with Go, run the following in a checkout.
 
 ```sh
 make build
@@ -19,7 +21,7 @@ make build
 
 ![S18 demo summary. Tar and cp-r recover four paths but overwrite the draft. Only the perfect control passes.](docs/media/demo.gif)
 
-The demo compares tar, cp-r, perfect and none. Its temporary reports are removed on exit. To keep evidence, use the following commands in a disposable checkout. Release archives include the scenario catalog. Verify the archive against the published checksums before extracting it.
+The demo compares tar, cp-r, perfect and none. Its temporary reports are removed on exit. To keep evidence, use the following commands in a disposable checkout.
 
 ```sh
 ./bin/unlucky-agent run -scenario scenarios/S18.yaml -baseline tar -repeat 1 -out out/rename

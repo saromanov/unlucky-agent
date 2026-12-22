@@ -28,6 +28,8 @@ archives:
       - docs/media/demo.gif
       - docs/media/lost-draft.png
       - docs/*.md
+      - .github/topics.txt
+      - CHANGELOG.md
 
 checksum:
   name_template: checksums.txt

@@ -5,13 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.4.0]
+## [0.4.0] - 2026-12-22
 
 - Compare compatible reports with `report diff`, including JSON output and strict regression checks.
 - Run a bundled offline demo, explain failures and inspect protected paths and four file states on the leaderboard.
 - Select lightweight tests by resources and verify matrix coverage, documentation and release archives.
 - Record weekly benchmark history and track Codex and OpenCode helper releases.
 - Generate an experiment index, RSS feed and Wiki drafts from reviewed observations.
+- Keep Git adapter results visible when individual cases are unsupported or encounter errors. Isolate Cline adapter retries after interruption.
 
 ## [0.3.0] - 2026-12-15
 
