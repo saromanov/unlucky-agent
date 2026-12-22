@@ -248,7 +248,7 @@ func TestGitrepoCheckpointRequiresDotGit(t *testing.T) {
 		t.Fatal("checkpoint without a work .git must fail")
 	}
 
-	if resp.Error != "no .git in work tree" {
+	if !resp.Unsupported || resp.Error != "no .git in work tree" {
 		t.Fatalf("unexpected error: %q", resp.Error)
 	}
 }

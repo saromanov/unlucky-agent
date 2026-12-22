@@ -1,6 +1,11 @@
 package adapter
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+var ErrUnsupported = errors.New("unsupported adapter operation")
 
 const Protocol = 1
 
@@ -14,6 +19,7 @@ type request struct {
 }
 
 type response struct {
+	Unsupported  bool              `json:"unsupported,omitempty"`
 	OK           bool              `json:"ok"`
 	Protocol     int               `json:"protocol,omitempty"`
 	ID           string            `json:"id,omitempty"`
@@ -33,6 +39,10 @@ type Info struct {
 }
 
 func (r response) err(op string) error {
+	if r.Unsupported {
+		return fmt.Errorf("%w: %s: %s", ErrUnsupported, op, r.Error)
+	}
+
 	if r.Error == "" {
 		return fmt.Errorf("adapter %s failed", op)
 	}

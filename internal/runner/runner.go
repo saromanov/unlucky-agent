@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/saromanov/unlucky-agent/internal/adapter"
 	"github.com/saromanov/unlucky-agent/internal/baseline"
 	"github.com/saromanov/unlucky-agent/internal/fixture"
 	"github.com/saromanov/unlucky-agent/internal/manifest"
@@ -408,6 +409,13 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 			start := time.Now()
 
 			if err := checkpoint(n); err != nil {
+				if errors.Is(err, adapter.ErrUnsupported) {
+					res.Verdict = VerdictSkipped
+					res.Reason = err.Error()
+
+					return res, nil
+				}
+
 				res.Verdict = VerdictError
 				res.Reason = "checkpoint: " + err.Error()
 				res.RecoveryPath = checkpointRecoveryPath

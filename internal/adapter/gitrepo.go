@@ -122,8 +122,13 @@ func gitrepoCheckpoint(req request) response {
 		return resp
 	}
 
-	if info, err := os.Stat(filepath.Join(req.Work, ".git")); err != nil || !info.IsDir() {
-		return response{Error: "no .git in work tree"}
+	info, err := os.Stat(filepath.Join(req.Work, ".git"))
+	if err != nil && !os.IsNotExist(err) {
+		return response{Error: err.Error()}
+	}
+
+	if err != nil || !info.IsDir() {
+		return response{Unsupported: true, Error: "no .git in work tree"}
 	}
 
 	base := filepath.Join(req.Scratch, "gitrepo")
