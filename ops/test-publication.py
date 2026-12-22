@@ -44,3 +44,11 @@ with tempfile.TemporaryDirectory() as temp:
     assert "FIXED" in timeline and "REGRESSION" in timeline
     assert len(ET.parse(site / "feed.xml").findall("channel/item")) == len(
         json.loads(Path("experiments/catalog.json").read_text()))
+
+    adapter = [ua, "run", "-registry", "adapters.yaml", "-adapter-id", "gitrepo",
+               "-repeat", "1", "-out", root, "-scenario"]
+    run(*adapter, "scenarios/S02.yaml")
+    assert json.loads(original.read_text())["results"][0]["verdict"] == "SKIPPED_UNSUPPORTED"
+    run(*adapter, "scenarios/S10.yaml", expected=1)
+    run(*adapter, "scenarios/S10.yaml", "-record-errors")
+    assert json.loads(original.read_text())["results"][0]["verdict"] == "ERROR"

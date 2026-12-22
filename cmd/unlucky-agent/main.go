@@ -419,7 +419,7 @@ func cmdRun(opts *runOptions) error {
 	}
 
 	for _, r := range results {
-		if r.Verdict == runner.VerdictError {
+		if r.Verdict == runner.VerdictError && !opts.recordErrors {
 			return fmt.Errorf("run %s finished with ERROR: %s", r.ScenarioID, r.Reason)
 		}
 	}

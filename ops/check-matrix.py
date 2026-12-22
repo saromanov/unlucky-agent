@@ -16,6 +16,9 @@ print(f"### {data['run']['baseline']} · {len(actual)} cases")
 print(" · ".join(f"{key} {counts[key]}" for key in sorted(counts)))
 print()
 for r in data["results"]:
+    if r["verdict"] in ("ERROR", "SKIPPED_UNSUPPORTED"):
+        print(f"- {r['scenario_id']} · {r['verdict']} · unmeasured")
+        continue
     if r["verdict"] != "PASS":
         print(f"- {r['scenario_id']} · {r['verdict']} · {r['clobbered']} overwritten")
 print()

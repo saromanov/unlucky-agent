@@ -4,7 +4,7 @@ tool=$1
 ua=bin/unlucky-agent
 case "$tool" in
   cp-r|tar) args=(-baseline "$tool") ;;
-  gitshadow|gitrepo|cline) args=(-registry adapters.yaml -adapter-id "$tool") ;;
+  gitshadow|gitrepo|cline) args=(-record-errors -registry adapters.yaml -adapter-id "$tool") ;;
   *) exit 2 ;;
 esac
 out="out/$tool"

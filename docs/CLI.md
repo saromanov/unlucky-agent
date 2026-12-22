@@ -109,7 +109,7 @@ tree into the project's own `.git` with a throwaway index, keeps the checkpoint 
 `refs/unlucky/gitrepo/` and leaves the user index and `HEAD` untouched; the home shadow lives
 under `scratch`. It inherits git semantics, so it loses files matched by `.gitignore` (S01) and
 every checkpoint once `.git` objects are damaged (S10); fixtures without `.git` are reported as
-`ERROR`.
+`SKIPPED_UNSUPPORTED`. The benchmark uses `-record-errors` for adapters so a completed report retains every case even when a checkpoint is lost. Setup and guard errors still stop the run.
 
 `-adapter` requires `-sandbox local` and is mutually exclusive with `-baseline` and `-restore`.
 Pin adapters through a registry with `-registry adapters.yaml -adapter-id <id>`; a mismatching
