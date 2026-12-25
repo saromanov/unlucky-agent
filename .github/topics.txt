@@ -1,6 +1,7 @@
 ai-agents
 benchmark
 checkpoints
+claude-code
 cli
 coding-agents
 codex

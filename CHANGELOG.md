@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Check Claude Code file rewind daily against the latest release without an account. Add Claude Code to the live rename and S21 trials.
 - Stop local steps and adapters completely when a timeout expires, including child processes. Interrupting a run with Ctrl-C now removes its temporary directories and sandboxes.
 - Keep nested repositories, names with leading spaces and deleted `.git` directories correct in the Git adapters. Disable background Git maintenance in the Cline shadow, which made S09 end in ERROR.
 - Restore paths whose type changed without writing through a symlink outside the tree, and count a retargeted symlink as an overwritten edit.

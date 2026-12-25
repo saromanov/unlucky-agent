@@ -6,7 +6,7 @@ You stage a draft, keep writing, and ask an agent to fix a file it renamed. Rest
 
 Unlucky Agent is a test kit for coding agents and rollback tools. It checks what came back, which edits survived, and whether Git still has the right changes staged for your next commit.
 
-I’m [Sergey Romanov](https://github.com/saromanov). Every week I publish a new test. The [experiment journal](https://github.com/saromanov/unlucky-agent/wiki) covers Codex and OpenCode. The [interactive results](https://saromanov.github.io/unlucky-agent/#results) compare recovery tools on scripted failures.
+I’m [Sergey Romanov](https://github.com/saromanov). Every week I publish a new test. The [experiment journal](https://github.com/saromanov/unlucky-agent/wiki) covers Codex and OpenCode. A daily check runs [Claude Code file rewind](experiments/claude/rewind/) against the latest release. The [interactive results](https://saromanov.github.io/unlucky-agent/#results) compare recovery tools on scripted failures.
 
 ## Try it without an AI account
 
