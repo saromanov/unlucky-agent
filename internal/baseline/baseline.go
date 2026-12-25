@@ -154,7 +154,8 @@ func removeExtras(snapshot, dst string, keep keepSet) error {
 			return nil
 		}
 
-		if _, err := os.Lstat(filepath.Join(snapshot, rel)); err != nil {
+		saved, err := os.Lstat(filepath.Join(snapshot, rel))
+		if err != nil {
 			if os.IsNotExist(err) {
 				extras = append(extras, p)
 
@@ -162,6 +163,14 @@ func removeExtras(snapshot, dst string, keep keepSet) error {
 			}
 
 			return err
+		}
+
+		if saved.Mode().Type() != d.Type() {
+			extras = append(extras, p)
+
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 		}
 
 		return nil

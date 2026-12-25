@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Stop local steps and adapters completely when a timeout expires, including child processes. Interrupting a run with Ctrl-C now removes its temporary directories and sandboxes.
+- Keep nested repositories, names with leading spaces and deleted `.git` directories correct in the Git adapters. Disable background Git maintenance in the Cline shadow, which made S09 end in ERROR.
+- Restore paths whose type changed without writing through a symlink outside the tree, and count a retargeted symlink as an overwritten edit.
+- Report the interrupted restore time once, pass protected paths to interrupted adapters and keep parallel journal records apart.
+- Reject duplicate scenario IDs, malformed globs and the `perfect` baseline with the `cube` sandbox.
+- Isolate host canaries between parallel runs, keep multi-line reasons inside the Markdown matrix and release LVM snapshots after a failed mount.
+
 ## [0.4.0] - 2026-12-22
 
 - Compare compatible reports with `report diff`, including JSON output and strict regression checks.

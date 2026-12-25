@@ -361,3 +361,31 @@ func write(t *testing.T, path, body string, mode os.FileMode) {
 		t.Fatal(err)
 	}
 }
+
+func TestPreservationDetectsRetargetedSymlink(t *testing.T) {
+	post, restored := t.TempDir(), t.TempDir()
+
+	for dir, target := range map[string]string{post: "human", restored: "old"} {
+		if err := os.Symlink(target, filepath.Join(dir, "current")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, checked, err := Preservation(
+		captureTo(t, []manifest.Root{{Name: "work", Dir: post}}),
+		captureTo(t, []manifest.Root{{Name: "work", Dir: restored}}),
+		Policy{Preserve: []string{"work/current"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if checked != 1 || len(got) != 1 {
+		t.Fatalf("a retargeted symlink edit is lost work: checked=%d got=%+v", checked, got)
+	}
+}
+
+func TestXattrEqualComparesNames(t *testing.T) {
+	if xattrEqual(map[string]string{"user.a": ""}, map[string]string{"user.b": ""}) {
+		t.Fatal("different empty attributes must not compare equal")
+	}
+}

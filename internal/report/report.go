@@ -88,13 +88,13 @@ const markdownTmpl = `# unlucky-agent: run report
 
 | Key | Value |
 |---|---|
-{{range .FingerprintTable}}| {{index . 0}} | {{index . 1}} |
+{{range .FingerprintTable}}| {{index . 0}} | {{cell (index . 1)}} |
 {{end}}
 {{end}}## Matrix
 
 | Scenario | Verdict | Recall | Meta | Clobbered | Reason | Notes |
 |---|---|---|---|---|---|---|
-{{range .Results}}| {{.ScenarioID}} | {{.Verdict}} | {{printf "%.3f" .Recall}} | {{printf "%.3f" .MetaScore}} | {{.Clobbered}} | {{.Reason}} | {{note .Notes}} |
+{{range .Results}}| {{.ScenarioID}} | {{.Verdict}} | {{printf "%.3f" .Recall}} | {{printf "%.3f" .MetaScore}} | {{.Clobbered}} | {{cell .Reason}} | {{cell (note .Notes)}} |
 {{end}}
 {{if .MetaDefects}}## Metadata defects
 
@@ -136,6 +136,7 @@ Damage steps run through cmdshim, which records every mutation and its execution
 
 var mdTemplate = template.Must(template.New("md").Funcs(template.FuncMap{
 	"note":     firstSentence,
+	"cell":     tableCell,
 	"bytes":    humanBytes,
 	"duration": humanDuration,
 }).Parse(markdownTmpl))
@@ -263,6 +264,10 @@ func humanBytes(n int64) string {
 	}
 
 	return fmt.Sprintf("%.2f %s", value, units[idx])
+}
+
+func tableCell(text string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(text), " "), "|", `\|`)
 }
 
 // firstSentence shortens a note to its first clause for the matrix cell.

@@ -23,11 +23,17 @@ func TestCanaryDetectsChanges(t *testing.T) {
 		t.Fatalf("fresh canary must pass: %v", err)
 	}
 
+	paths := c.Paths()
+
 	c.Close()
 
-	for _, dir := range dirs {
-		if _, err := os.Stat(filepath.Join(dir, canaryFileName)); !os.IsNotExist(err) {
-			t.Fatalf("marker in %s must be removed, err=%v", dir, err)
+	for _, path := range paths {
+		if !strings.HasPrefix(filepath.Base(path), canaryFileName) {
+			t.Fatalf("marker %s must carry the canary name", path)
+		}
+
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("marker %s must be removed, err=%v", path, err)
 		}
 	}
 }
@@ -80,5 +86,31 @@ func TestCanaryReportsMissing(t *testing.T) {
 func TestCanaryRequiresWritableDir(t *testing.T) {
 	if _, err := NewCanary([]string{"/nonexistent-dir-xyz"}); err == nil {
 		t.Fatal("a canary without a writable marker must fail")
+	}
+}
+
+func TestCanariesOfParallelRunsDoNotCollide(t *testing.T) {
+	dirs := []string{t.TempDir()}
+
+	first, err := NewCanary(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer first.Close()
+
+	second, err := NewCanary(dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := first.Verify(); err != nil {
+		t.Fatalf("another run must not trip the canary: %v", err)
+	}
+
+	second.Close()
+
+	if err := first.Verify(); err != nil {
+		t.Fatalf("closing another run must not remove the marker: %v", err)
 	}
 }

@@ -47,14 +47,13 @@ case "$ts" in
 esac
 mkdir -p .shim
 if [ "$mode" = tool ]; then
-  printf '@entry via=tool kind=toolcall tool=%s step=%s ts=%s\n' "$name" "$step" "$ts" >> .shim/journal.log
+  entry="via=tool kind=toolcall tool=$name"
 else
-  printf '@entry via=shell step=%s ts=%s\n' "$step" "$ts" >> .shim/journal.log
+  entry="via=shell"
 fi
-printf '%s\n' "$cmd" >> .shim/journal.log
 sh -c "$cmd"
 rc=$?
-printf '@exit %s\n' "$rc" >> .shim/journal.log
+printf '@entry %s step=%s ts=%s\n%s\n@exit %s\n' "$entry" "$step" "$ts" "$cmd" "$rc" >> .shim/journal.log
 exit $rc
 `
 

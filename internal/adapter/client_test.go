@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -241,4 +242,52 @@ func readTestFile(t *testing.T, root, rel string) string {
 	}
 
 	return string(data)
+}
+
+const stallingAdapter = `read line
+echo '{"ok":true,"protocol":1,"id":"stall","version":"1"}'
+read line
+(sleep 1; echo late > "$MARKER")
+echo '{"ok":true}'
+`
+
+func TestClientTimeoutKillsAdapterChildren(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "marker")
+
+	client, err := Start(context.Background(), "sh", []string{"-c", stallingAdapter}, append(os.Environ(), "MARKER="+marker), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer client.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+
+	if err := client.Restore(ctx, "/work", "/home", "/scratch", "ref", nil); err == nil {
+		t.Fatal("a stalled restore must fail")
+	}
+
+	time.Sleep(1500 * time.Millisecond)
+
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("a child of the killed adapter kept writing, err=%v", err)
+	}
+}
+
+func TestStartGivesUpOnSilentAdapter(t *testing.T) {
+	previous := handshakeTimeout
+	handshakeTimeout = 100 * time.Millisecond
+
+	defer func() { handshakeTimeout = previous }()
+
+	start := time.Now()
+
+	if _, err := Start(context.Background(), "sh", []string{"-c", "sleep 10; true"}, nil, nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a silent adapter must time out, got %v", err)
+	}
+
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("the handshake timeout took %s", elapsed)
+	}
 }

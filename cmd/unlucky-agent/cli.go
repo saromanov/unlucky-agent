@@ -225,8 +225,8 @@ func newRunCmd() *cobra.Command {
   unlucky-agent run -all -dir scenarios -baseline cp-r -sandbox docker -out out/
   unlucky-agent run -all -dir scenarios -baseline cp-r -shard 1/3 -out out/shard1`,
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
-			return cmdRun(opts)
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmdRun(cmd.Context(), opts)
 		},
 	}
 
@@ -263,12 +263,12 @@ func newReproduceCmd() *cobra.Command {
 		Use:   "reproduce <report.json>",
 		Short: "Rerun a recorded matrix and compare verdicts",
 		Args:  cobra.MaximumNArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				return errors.New("reproduce: report path is required")
 			}
 
-			return cmdReproduce(opts, args[0])
+			return cmdReproduce(cmd.Context(), opts, args[0])
 		},
 	}
 

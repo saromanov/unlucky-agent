@@ -172,6 +172,7 @@ files after the run; any change or removal fails with `CANARY_FAILED`.
   scenario.
 
 With `-sandbox docker`/`incus`/`cube` use `cp-r` instead of the host-only `tar`/`fssnapshot`.
+`cube` supports `none` and `cp-r` only: it has no `perfect` implementation and refuses the run.
 Scenarios that cannot fit the sandbox are reported as `SKIPPED_UNSUPPORTED` instead of failing.
 
 ## Cost

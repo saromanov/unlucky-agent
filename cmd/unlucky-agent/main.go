@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/saromanov/unlucky-agent/internal/adapter"
@@ -33,7 +35,14 @@ func main() {
 	root := newRootCmd()
 	root.SetArgs(normalizeArgs(root, os.Args[1:]))
 
-	if err := root.Execute(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, stop)
+
+	err := root.ExecuteContext(ctx)
+
+	stop()
+
+	if err != nil {
 		if errors.Is(err, errOutdated) {
 			os.Exit(3)
 		}
@@ -268,7 +277,7 @@ func reportIDFor(started time.Time, shardIndex, shardCount int) string {
 	return id
 }
 
-func cmdRun(opts *runOptions) error {
+func cmdRun(ctx context.Context, opts *runOptions) error {
 	cubeCfg, err := resolveSandbox(opts.sandboxMode)
 	if err != nil {
 		return err
@@ -367,7 +376,7 @@ func cmdRun(opts *runOptions) error {
 		defer can.Close()
 	}
 
-	results, err := runScenarioList(scenarios, runSpec{
+	results, err := runScenarioList(ctx, scenarios, runSpec{
 		baseline:    baselineName,
 		restoreCmd:  opts.restoreCmd,
 		outDir:      opts.outDir,
@@ -472,7 +481,7 @@ func skipReason(s *scenario.Scenario, spec runSpec) string {
 	}
 }
 
-func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Result, error) {
+func runScenarioList(ctx context.Context, scenarios []*scenario.Scenario, spec runSpec) ([]runner.Result, error) {
 	dockerMode := spec.sandboxMode == "docker"
 	incusMode := spec.sandboxMode == "incus"
 	cubeMode := spec.sandboxMode == "cube"
@@ -553,9 +562,13 @@ func runScenarioList(scenarios []*scenario.Scenario, spec runSpec) ([]runner.Res
 				cfg.Driver = drv
 			}
 
-			res, err := runner.Run(context.Background(), cfg)
+			res, err := runner.Run(ctx, cfg)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", s.ID, err)
+			}
+
+			if err := ctx.Err(); err != nil {
+				return nil, fmt.Errorf("%s: run interrupted: %w", s.ID, err)
 			}
 
 			runs = append(runs, res)
@@ -655,7 +668,7 @@ func newCanary(outDir string) (*sandbox.Canary, error) {
 	return can, nil
 }
 
-func cmdReproduce(opts *reproduceOptions, reportPath string) error {
+func cmdReproduce(ctx context.Context, opts *reproduceOptions, reportPath string) error {
 	head, err := reproduce.Load(reportPath)
 	if err != nil {
 		return err
@@ -762,7 +775,7 @@ func cmdReproduce(opts *reproduceOptions, reportPath string) error {
 		defer can.Close()
 	}
 
-	results, err := runScenarioList(toRun, runSpec{
+	results, err := runScenarioList(ctx, toRun, runSpec{
 		baseline:    baselineName,
 		restoreCmd:  rep.Run.Fingerprint["restore_cmd"],
 		outDir:      runDir,

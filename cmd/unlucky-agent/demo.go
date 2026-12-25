@@ -30,7 +30,7 @@ func newDemoCmd() *cobra.Command {
 
 		for _, tool := range tools {
 			out := filepath.Join(dir, tool)
-			if err := cmdRun(&runOptions{scenario: path, baselineName: tool, outDir: out, repeat: 1, sandboxMode: "local", timeout: 2 * time.Minute}); err != nil {
+			if err := cmdRun(cmd.Context(), &runOptions{scenario: path, baselineName: tool, outDir: out, repeat: 1, sandboxMode: "local", timeout: 2 * time.Minute}); err != nil {
 				return err
 			}
 

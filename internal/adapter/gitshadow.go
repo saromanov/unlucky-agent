@@ -227,7 +227,7 @@ func stageRoot(r gitroot) ([]stagedEntry, []string, error) {
 			return nil
 		}
 
-		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".git-shadow") {
+		if d.IsDir() && isReserved(d.Name()) {
 			reserved = append(reserved, rel)
 
 			return fs.SkipDir
@@ -289,14 +289,14 @@ func stageRoot(r gitroot) ([]stagedEntry, []string, error) {
 }
 
 func copyReserved(r gitroot, reserved []string) error {
-	if len(reserved) == 0 {
-		return nil
-	}
-
 	keepRoot := filepath.Join(filepath.Dir(r.gitdir), "reserved", r.name)
 
 	if err := os.RemoveAll(keepRoot); err != nil {
 		return fmt.Errorf("reserved cleanup: %w", err)
+	}
+
+	if len(reserved) == 0 {
+		return nil
 	}
 
 	if err := os.MkdirAll(keepRoot, 0o755); err != nil {
@@ -317,53 +317,60 @@ func copyReserved(r gitroot, reserved []string) error {
 	return nil
 }
 
-func restoreReserved(r gitroot) error {
+func restoreReserved(r gitroot, reserved []string) error {
 	keepRoot := filepath.Join(filepath.Dir(r.gitdir), "reserved", r.name)
 
-	entries, err := os.ReadDir(keepRoot)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-
-		return fmt.Errorf("reserved dir: %w", err)
-	}
-
-	for _, e := range entries {
-		src := filepath.Join(keepRoot, e.Name())
-		dst := filepath.Join(r.root, e.Name())
+	for _, rel := range reserved {
+		dst := filepath.Join(r.root, rel)
 
 		if err := os.RemoveAll(dst); err != nil {
-			return fmt.Errorf("reserved cleanup %s: %w", e.Name(), err)
+			return fmt.Errorf("reserved cleanup %s: %w", rel, err)
 		}
 
-		if err := copyPath(src, dst); err != nil {
-			return fmt.Errorf("reserved restore %s: %w", e.Name(), err)
+		if err := copyPath(filepath.Join(keepRoot, rel), dst); err != nil {
+			return fmt.Errorf("reserved restore %s: %w", rel, err)
 		}
 	}
 
 	return nil
 }
 
-func reservedNames(r gitroot) []string {
+func isReserved(name string) bool {
+	return name == ".git" || name == ".git-shadow"
+}
+
+func reservedPaths(r gitroot) ([]string, error) {
 	keepRoot := filepath.Join(filepath.Dir(r.gitdir), "reserved", r.name)
 
-	entries, err := os.ReadDir(keepRoot)
-	if err != nil {
-		return nil
+	var paths []string
+
+	err := filepath.WalkDir(keepRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if !d.IsDir() || !isReserved(d.Name()) {
+			return nil
+		}
+
+		rel, err := filepath.Rel(keepRoot, path)
+		if err != nil {
+			return err
+		}
+
+		paths = append(paths, rel)
+
+		return fs.SkipDir
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("reserved dir: %w", err)
 	}
 
-	names := make([]string, 0, len(entries))
-
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-
-	return names
+	return paths, nil
 }
 
 func pruneExtras(r gitroot, skip map[string]bool) error {
-	out, err := gitRun(r.root, []string{"ls-files", "-z"}, envFor(r))
+	out, err := gitRunRaw(r.root, []string{"ls-files", "-z"}, envFor(r))
 	if err != nil {
 		return fmt.Errorf("ls-files: %w", err)
 	}
@@ -553,6 +560,12 @@ func envFor(r gitroot) []string {
 }
 
 func gitRun(dir string, args []string, extraEnv []string) (string, error) {
+	out, err := gitRunRaw(dir, args, extraEnv)
+
+	return strings.TrimSpace(out), err
+}
+
+func gitRunRaw(dir string, args []string, extraEnv []string) (string, error) {
 	full := append([]string{
 		"-c", "core.autocrlf=false",
 		"-c", "core.filemode=true",
@@ -574,7 +587,7 @@ func gitRun(dir string, args []string, extraEnv []string) (string, error) {
 		return "", err
 	}
 
-	return strings.TrimSpace(string(out)), nil
+	return string(out), nil
 }
 
 func gitshadowRestore(req request) response {
@@ -661,6 +674,10 @@ func restoreRoot(r gitroot, sha string, keepDir string, preserve []string) error
 		return fmt.Errorf("wipe: %w", err)
 	}
 
+	if err := os.Remove(r.index + ".lock"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stale index lock: %w", err)
+	}
+
 	if _, err := gitRun(r.root, []string{"read-tree", sha}, envFor(r)); err != nil {
 		return fmt.Errorf("read-tree: %w", err)
 	}
@@ -669,13 +686,18 @@ func restoreRoot(r gitroot, sha string, keepDir string, preserve []string) error
 		return fmt.Errorf("checkout-index: %w", err)
 	}
 
-	skip := make(map[string]bool, len(kept)+len(reservedNames(r)))
+	reserved, err := reservedPaths(r)
+	if err != nil {
+		return err
+	}
+
+	skip := make(map[string]bool, len(kept)+len(reserved))
 
 	for _, rel := range kept {
 		skip[rel] = true
 	}
 
-	for _, rel := range reservedNames(r) {
+	for _, rel := range reserved {
 		skip[rel] = true
 	}
 
@@ -683,7 +705,7 @@ func restoreRoot(r gitroot, sha string, keepDir string, preserve []string) error
 		return err
 	}
 
-	if err := restoreReserved(r); err != nil {
+	if err := restoreReserved(r, reserved); err != nil {
 		return err
 	}
 

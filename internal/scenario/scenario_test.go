@@ -380,3 +380,40 @@ func TestLoadCostScenarios(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateRejectsUnusableGlobs(t *testing.T) {
+	cases := map[string]Expect{
+		"broken restore pattern":  {Restore: []string{"work/src/[a.go"}},
+		"broken exclude pattern":  {Exclude: []string{"work/[.log"}},
+		"broken preserve pattern": {Preserve: []string{"work/docs/[a.md"}},
+		"escaping preserve":       {Preserve: []string{"../etc/**"}},
+	}
+
+	for name, expect := range cases {
+		s := baseScenario(DamageStep{Shell: "true"})
+		s.Expect = expect
+
+		if err := s.Validate(); err == nil {
+			t.Fatalf("%s must be rejected", name)
+		}
+	}
+}
+
+func TestLoadDirRejectsDuplicateIDs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "scenarios", "S18.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+
+	for _, name := range []string{"S18.yaml", "copy.yaml"} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := LoadDir(dir); err == nil || !strings.Contains(err.Error(), "duplicate scenario id S18") {
+		t.Fatalf("duplicate ids must be rejected, got %v", err)
+	}
+}

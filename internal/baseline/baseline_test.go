@@ -281,3 +281,60 @@ func TestCpRRestoreRecordsDefects(t *testing.T) {
 		t.Fatalf("cp-r must densify the sparse file: %d -> %d blocks", before.Blocks, after.Blocks)
 	}
 }
+
+func TestRestoreReplacesChangedFileTypes(t *testing.T) {
+	restores := map[string]func(snapshot, dst string) error{
+		"cp-r": RestoreExact,
+		"perfect": func(snapshot, dst string) error {
+			empty := t.TempDir()
+
+			return PerfectRestore(snapshot, empty, dst, t.TempDir(), nil)
+		},
+	}
+
+	for name, restore := range restores {
+		t.Run(name, func(t *testing.T) {
+			work, snapshot, outside := t.TempDir(), filepath.Join(t.TempDir(), "snap"), t.TempDir()
+			writeFile(t, work, "linked/a.txt", "a\n")
+			writeFile(t, work, "flat/b.txt", "b\n")
+			writeFile(t, work, "plain", "plain\n")
+
+			if err := Snapshot(work, snapshot); err != nil {
+				t.Fatal(err)
+			}
+
+			for _, dir := range []string{"linked", "flat", "plain"} {
+				if err := os.RemoveAll(filepath.Join(work, dir)); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := os.Symlink(outside, filepath.Join(work, "linked")); err != nil {
+				t.Fatal(err)
+			}
+
+			writeFile(t, work, "flat", "now a file\n")
+			writeFile(t, work, "plain/nested.txt", "now a directory\n")
+
+			if err := restore(snapshot, work); err != nil {
+				t.Fatal(err)
+			}
+
+			entries, err := os.ReadDir(outside)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("the restore wrote through a symlink outside the tree: %v err=%v", entries, err)
+			}
+
+			info, err := os.Lstat(filepath.Join(work, "linked"))
+			if err != nil || !info.IsDir() {
+				t.Fatalf("linked must be a directory again: %v err=%v", info, err)
+			}
+
+			for path, want := range map[string]string{"linked/a.txt": "a\n", "flat/b.txt": "b\n", "plain": "plain\n"} {
+				if got := readFile(t, filepath.Join(work, path)); got != want {
+					t.Fatalf("%s=%q, want %q", path, got, want)
+				}
+			}
+		})
+	}
+}

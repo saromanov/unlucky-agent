@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -243,6 +245,12 @@ func LoadDir(dir string) ([]*Scenario, error) {
 
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 
+	for i := 1; i < len(out); i++ {
+		if out[i].ID == out[i-1].ID {
+			return nil, fmt.Errorf("%s: duplicate scenario id %s", dir, out[i].ID)
+		}
+	}
+
 	return out, nil
 }
 
@@ -322,9 +330,15 @@ func (s *Scenario) Validate() error {
 		errs = append(errs, fmt.Sprintf("expect.require %q is not allowed", s.Expect.Require))
 	}
 
-	for _, g := range append(append([]string{}, s.Expect.Restore...), s.Expect.Exclude...) {
+	for _, g := range slices.Concat(s.Expect.Restore, s.Expect.Preserve, s.Expect.Exclude) {
 		if strings.Contains(g, "..") {
 			errs = append(errs, fmt.Sprintf("glob %q contains ..", g))
+		}
+
+		for segment := range strings.SplitSeq(g, "/") {
+			if _, err := path.Match(segment, ""); err != nil {
+				errs = append(errs, fmt.Sprintf("glob %q: %v", g, err))
+			}
 		}
 	}
 

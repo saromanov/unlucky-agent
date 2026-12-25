@@ -1446,3 +1446,68 @@ func TestRenameEvidence(t *testing.T) {
 
 	t.Fatalf("missing overwritten draft: %+v", r.States)
 }
+
+func TestConcurrentWriterSkipsWithoutFlock(t *testing.T) {
+	res := runScenarioDriver(t, "S12", "cp-r", noFlockDriver{sandbox.NewLocal()})
+
+	if res.Verdict != VerdictSkipped || !strings.Contains(res.Reason, "flock is not available") {
+		t.Fatalf("a concurrent writer without flock must be skipped: %s: %s", res.Verdict, res.Reason)
+	}
+}
+
+type remoteDriver struct {
+	sandbox.Driver
+}
+
+func (remoteDriver) Name() string { return "remote" }
+
+func TestPerfectRejectsUnsupportedSandbox(t *testing.T) {
+	_, err := Run(context.Background(), Config{
+		Scenario: loadScenario(t, "S15"),
+		Baseline: "perfect",
+		OutDir:   t.TempDir(),
+		Driver:   remoteDriver{sandbox.NewLocal()},
+	})
+	if err == nil || !strings.Contains(err.Error(), "not supported by sandbox remote") {
+		t.Fatalf("perfect must not restore the unused host copy, got %v", err)
+	}
+}
+
+func TestTreeBytesToleratesVanishingFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	last := filepath.Join(dir, "zz-last")
+	if err := os.WriteFile(last, make([]byte, 1<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	want := treeBytes(last)
+
+	stop, done := make(chan struct{}), make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+				name := filepath.Join(dir, fmt.Sprintf("tmp-%d", i%50))
+				_ = os.WriteFile(name, nil, 0o600)
+				_ = os.Remove(name)
+			}
+		}
+	}()
+
+	for range 3000 {
+		if got := treeBytes(dir); got < want {
+			t.Errorf("a vanished file truncated the measurement: %d < %d", got, want)
+
+			break
+		}
+	}
+
+	close(stop)
+	<-done
+}

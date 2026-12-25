@@ -396,3 +396,25 @@ func TestClineRetryKeepsExistingIndexLock(t *testing.T) {
 		t.Fatal("restore changed the lock or failed to recover the draft")
 	}
 }
+
+func TestClineDisablesBackgroundMaintenance(t *testing.T) {
+	gitAvailable(t)
+
+	work, home, scratch := clineFixture(t)
+	writeTree(t, work, map[string]string{"a.txt": "a\n"})
+	mustCall(t, clineCall, request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch})
+
+	matches, err := filepath.Glob(filepath.Join(scratch, "cline", "checkpoints", "*", ".git"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("shadow repositories=%v err=%v", matches, err)
+	}
+
+	gitdir := matches[0]
+
+	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
+		got, err := clineGit(gitdir, "", []string{"config", "--get", key})
+		if err != nil || got != want {
+			t.Fatalf("%s=%q err=%v, want %q", key, got, err, want)
+		}
+	}
+}

@@ -154,3 +154,16 @@ func TestHumanBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestMatrixKeepsMultilineReasonInOneRow(t *testing.T) {
+	out := renderMarkdown(t, []runner.Result{{
+		ScenarioID: "S10",
+		Verdict:    runner.VerdictError,
+		Reason:     "restore: exit status 1: fatal: a | b\nsecond line\n",
+	}})
+
+	want := `| S10 | ERROR | 0.000 | 0.000 | 0 | restore: exit status 1: fatal: a \| b second line |  |`
+	if !strings.Contains(out, want+"\n") {
+		t.Fatalf("the matrix row must stay on one line, want %q:\n%s", want, out)
+	}
+}

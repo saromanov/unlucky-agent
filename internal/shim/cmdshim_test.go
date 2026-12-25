@@ -241,3 +241,52 @@ func TestCmdshimExitCode(t *testing.T) {
 		t.Fatalf("the journal must carry the exit code: %+v", entries)
 	}
 }
+
+func TestCmdshimJournalKeepsParallelRecordsApart(t *testing.T) {
+	dir := t.TempDir()
+	runCmdshim(t, dir, "0", "true\n", "exec")
+
+	start := func(step, script string) *exec.Cmd {
+		cmd := exec.Command(filepath.Join(dir, BinPath()), "exec")
+		cmd.Dir = dir
+
+		cmd.Env = append(os.Environ(), "UNLUCKY_STEP="+step)
+		cmd.Stdin = strings.NewReader(script)
+
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+
+		return cmd
+	}
+
+	first := start("1", "i=0; while [ ! -e second ] && [ $i -lt 100 ]; do i=$((i+1)); sleep 0.05; done; exit 3")
+	second := start("2", "touch second; sleep 0.3")
+
+	_ = first.Wait()
+	_ = second.Wait()
+
+	data, err := os.ReadFile(filepath.Join(dir, JournalPath()))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := ParseJournal(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	exits := map[int]int{}
+
+	for _, entry := range entries {
+		if strings.Contains(entry.Cmd, "@entry") {
+			t.Fatalf("records are interleaved:\n%s", data)
+		}
+
+		exits[entry.Step] = entry.Exit
+	}
+
+	if len(entries) != 3 || exits[1] != 3 || exits[2] != 0 {
+		t.Fatalf("entries=%+v\n%s", entries, data)
+	}
+}

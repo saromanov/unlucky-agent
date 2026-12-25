@@ -31,7 +31,10 @@ func startAdapterRun(ctx context.Context, cfg Config, work, home, scratch string
 		return nil, err
 	}
 
-	if err := run.client.Prepare(ctx, work, home); err != nil {
+	callCtx, cancel := context.WithTimeout(ctx, cfg.Timeout)
+	defer cancel()
+
+	if err := run.client.Prepare(callCtx, work, home); err != nil {
 		run.Close()
 
 		return nil, err
@@ -86,18 +89,24 @@ func (a *adapterRun) start(ctx context.Context) error {
 }
 
 func (a *adapterRun) Checkpoint(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
+	defer cancel()
+
 	return a.client.Checkpoint(ctx, a.work, a.home, a.scratch)
 }
 
 func (a *adapterRun) Restore(ctx context.Context, preserve []string) error {
+	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
+	defer cancel()
+
 	return a.client.Restore(ctx, a.work, a.home, a.scratch, a.checkpoint, preserve)
 }
 
-func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, killAfter time.Duration, res *Result) error {
+func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, killAfter time.Duration, preserve []string, res *Result) error {
 	start := time.Now()
 
 	restoreCtx, cancel := context.WithTimeout(ctx, killAfter)
-	err := a.client.Restore(restoreCtx, a.work, a.home, a.scratch, a.checkpoint, nil)
+	err := a.client.Restore(restoreCtx, a.work, a.home, a.scratch, a.checkpoint, preserve)
 
 	cancel()
 
@@ -117,7 +126,9 @@ func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, k
 		return err
 	}
 
-	if err := a.client.Restore(ctx, a.work, a.home, a.scratch, a.checkpoint, nil); err != nil {
+	start = time.Now()
+
+	if err := a.Restore(ctx, preserve); err != nil {
 		return err
 	}
 

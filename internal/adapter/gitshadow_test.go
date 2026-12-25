@@ -298,3 +298,126 @@ func TestGitshadowHandshake(t *testing.T) {
 		t.Fatalf("bad handshake: %+v", resp)
 	}
 }
+
+func mustCall(t *testing.T, call func(request) response, req request) response {
+	t.Helper()
+
+	resp := call(req)
+	if !resp.OK {
+		t.Fatalf("%s failed: %s", req.Op, resp.Error)
+	}
+
+	return resp
+}
+
+func TestGitAdaptersRetryAfterKilledRestore(t *testing.T) {
+	gitAvailable(t)
+
+	cases := map[string]struct {
+		call func(request) response
+		lock string
+	}{
+		"gitshadow": {gitshadowCall, "gitshadow/work.index.lock"},
+		"gitrepo":   {gitrepoCall, "gitrepo.work.index.lock"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			work, home, scratch := gitshadowFixture(t)
+			writeTree(t, work, map[string]string{"a.txt": "a\n"})
+
+			if _, err := gitRun(work, []string{"init", "--quiet"}, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+			ref := mustCall(t, tc.call, req).Data["checkpoint"]
+			writeTree(t, scratch, map[string]string{tc.lock: ""})
+
+			req.Op, req.Checkpoint = "restore", ref
+			mustCall(t, tc.call, req)
+		})
+	}
+}
+
+func TestGitAdaptersKeepLeadingSpaceNames(t *testing.T) {
+	gitAvailable(t)
+
+	calls := map[string]func(request) response{"gitshadow": gitshadowCall, "gitrepo": gitrepoCall}
+
+	for adapterName, call := range calls {
+		t.Run(adapterName, func(t *testing.T) {
+			work, home, scratch := gitshadowFixture(t)
+			name := " " + "lead.txt"
+			writeTree(t, work, map[string]string{name: "spaced\n", "z.txt": "z\n"})
+
+			if _, err := gitRun(work, []string{"init", "--quiet"}, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+			ref := mustCall(t, call, req).Data["checkpoint"]
+
+			req.Op, req.Checkpoint = "restore", ref
+			mustCall(t, call, req)
+
+			if got := mustRead(t, filepath.Join(work, name)); got != "spaced\n" {
+				t.Fatalf("content=%q", got)
+			}
+		})
+	}
+}
+
+func TestGitshadowNestedRepositoryKeepsSiblings(t *testing.T) {
+	gitAvailable(t)
+
+	work, home, scratch := gitshadowFixture(t)
+	writeTree(t, work, map[string]string{
+		"vendor/lib/code.go":   "package lib\n",
+		"vendor/lib/.git/HEAD": "ref: refs/heads/main\n",
+		"vendor/other.txt":     "other\n",
+	})
+
+	req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+	ref := mustCall(t, gitshadowCall, req).Data["checkpoint"]
+
+	if err := os.RemoveAll(filepath.Join(work, "vendor")); err != nil {
+		t.Fatal(err)
+	}
+
+	req.Op, req.Checkpoint = "restore", ref
+	mustCall(t, gitshadowCall, req)
+
+	for path, want := range map[string]string{
+		"vendor/lib/code.go":   "package lib\n",
+		"vendor/lib/.git/HEAD": "ref: refs/heads/main\n",
+		"vendor/other.txt":     "other\n",
+	} {
+		if got := mustRead(t, filepath.Join(work, path)); got != want {
+			t.Fatalf("%s=%q, want %q", path, got, want)
+		}
+	}
+}
+
+func TestGitshadowForgetsRemovedRepository(t *testing.T) {
+	gitAvailable(t)
+
+	work, home, scratch := gitshadowFixture(t)
+	writeTree(t, work, map[string]string{"a.txt": "a\n", ".git/HEAD": "ref: refs/heads/main\n"})
+
+	req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+	mustCall(t, gitshadowCall, req)
+
+	if err := os.RemoveAll(filepath.Join(work, ".git")); err != nil {
+		t.Fatal(err)
+	}
+
+	ref := mustCall(t, gitshadowCall, req).Data["checkpoint"]
+
+	req.Op, req.Checkpoint = "restore", ref
+	mustCall(t, gitshadowCall, req)
+
+	if _, err := os.Stat(filepath.Join(work, ".git")); !os.IsNotExist(err) {
+		t.Fatalf("a repository deleted before the checkpoint must stay deleted, err=%v", err)
+	}
+}
