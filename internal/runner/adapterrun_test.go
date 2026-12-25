@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/saromanov/unlucky-agent/internal/scenario"
 )
 
 func writeAdapter(t *testing.T, body string) string {
@@ -85,5 +87,36 @@ done
 	if res.RestoreMS < 700 || res.RestoreMS >= 1000 {
 		t.Fatalf("restore_ms=%d, want the interrupted 300 ms plus the repeated 400 ms (run took %s, reason=%s)",
 			res.RestoreMS, time.Since(start), res.Reason)
+	}
+}
+
+func TestInterruptedAdapterRestoreKeepsPreservePaths(t *testing.T) {
+	s := loadScenario(t, "S15")
+	s.Restore.Interrupt = &scenario.InterruptSpec{KillAfterMS: 200}
+
+	log := filepath.Join(t.TempDir(), "requests")
+	body := replyScript + `while read -r l; do
+  printf '%s\n' "$l" >> ` + shellQuote(log) + `
+  reply
+done
+`
+
+	if _, err := Run(context.Background(), Config{
+		Scenario:   s,
+		Baseline:   "adapter",
+		OutDir:     t.TempDir(),
+		Timeout:    10 * time.Second,
+		AdapterCmd: []string{writeAdapter(t, body)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := strings.Count(string(data), `"preserve":["work/src/HUMAN.md"]`); got != 2 {
+		t.Fatalf("both restore attempts must receive the protected paths, got %d:\n%s", got, data)
 	}
 }

@@ -581,7 +581,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	restoreStart := time.Now()
 
 	if cfg.Scenario.Restore.Interrupt != nil {
-		if err := interruptRestore(ctx, drv, cfg, root, res, adapterProcess); err != nil {
+		if err := interruptRestore(ctx, drv, cfg, root, preserved, res, adapterProcess); err != nil {
 			res.Verdict = VerdictError
 			res.Reason = err.Error()
 			res.RecoveryPath = interruptRecoveryPath(cfg)
@@ -817,10 +817,10 @@ func interruptRecoveryPath(cfg Config) string {
 	return restoreRecoveryPath
 }
 
-func interruptRestore(ctx context.Context, drv sandbox.Driver, cfg Config, root string, res *Result, adapterProcess *adapterRun) error {
+func interruptRestore(ctx context.Context, drv sandbox.Driver, cfg Config, root string, preserved []string, res *Result, adapterProcess *adapterRun) error {
 	if cfg.Baseline == "adapter" {
 		return adapterProcess.InterruptRestore(ctx, drv,
-			time.Duration(cfg.Scenario.Restore.Interrupt.KillAfterMS)*time.Millisecond, res)
+			time.Duration(cfg.Scenario.Restore.Interrupt.KillAfterMS)*time.Millisecond, preserved, res)
 	}
 
 	return runInterruptRestore(ctx, drv, cfg, root, res)

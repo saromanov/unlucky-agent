@@ -102,11 +102,11 @@ func (a *adapterRun) Restore(ctx context.Context, preserve []string) error {
 	return a.client.Restore(ctx, a.work, a.home, a.scratch, a.checkpoint, preserve)
 }
 
-func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, killAfter time.Duration, res *Result) error {
+func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, killAfter time.Duration, preserve []string, res *Result) error {
 	start := time.Now()
 
 	restoreCtx, cancel := context.WithTimeout(ctx, killAfter)
-	err := a.client.Restore(restoreCtx, a.work, a.home, a.scratch, a.checkpoint, nil)
+	err := a.client.Restore(restoreCtx, a.work, a.home, a.scratch, a.checkpoint, preserve)
 
 	cancel()
 
@@ -128,7 +128,7 @@ func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, k
 
 	start = time.Now()
 
-	if err := a.Restore(ctx, nil); err != nil {
+	if err := a.Restore(ctx, preserve); err != nil {
 		return err
 	}
 
