@@ -31,8 +31,10 @@ func NewCanary(dirs []string) (*Canary, error) {
 		return nil, err
 	}
 
+	name := canaryFileName + "-" + hex.EncodeToString(buf[:8])
+
 	for _, dir := range dirs {
-		p := filepath.Join(dir, canaryFileName)
+		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, buf, 0o644); err != nil {
 			continue
 		}
