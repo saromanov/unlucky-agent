@@ -6,7 +6,21 @@ You stage a draft, keep writing, and ask an agent to fix a file it renamed. Rest
 
 Unlucky Agent is a test kit for coding agents and rollback tools. It checks what came back, which edits survived, and whether Git still has the right changes staged for your next commit.
 
-I’m [Sergey Romanov](https://github.com/saromanov). Every week I publish a new test. The [experiment journal](https://github.com/saromanov/unlucky-agent/wiki) covers Codex and OpenCode. A daily check runs [Claude Code file rewind](experiments/claude/rewind/) against the latest release. The [interactive results](https://saromanov.github.io/unlucky-agent/#results) compare recovery tools on scripted failures.
+I’m [Sergey Romanov](https://github.com/saromanov). Every week I publish a new test. The [experiment journal](https://github.com/saromanov/unlucky-agent/wiki) records the reviewed trials. The [interactive results](https://saromanov.github.io/unlucky-agent/#results) compare recovery tools on scripted failures.
+
+## Supported agents
+
+| Agent | Undo check, no account needed | Live trials with a model |
+| --- | --- | --- |
+| **Claude Code** | [File rewind in the released CLI](experiments/claude/rewind/) | [Rename](experiments/claude/) and [concurrent edit](experiments/s21/), ready to run, no results recorded yet |
+| **Codex** | [Patch helper](experiments/codex/s19/) | [Rename](experiments/codex/) and [concurrent edit](experiments/s21/) |
+| **OpenCode** | [Snapshot restore](experiments/opencode/s20/) | [Concurrent edit](experiments/s21/) |
+
+The undo checks run daily against the latest release of each agent. To check Claude Code rewind yourself on Linux x64 with Python 3, Git and npm:
+
+```sh
+./experiments/claude/rewind/run.sh
+```
 
 ## Try it without an AI account
 
