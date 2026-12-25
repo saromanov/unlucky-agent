@@ -876,11 +876,19 @@ func treeBytes(path string) int64 {
 	var total int64
 
 	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+
 		if err != nil {
 			return err
 		}
 
 		info, err := d.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+
 		if err != nil {
 			return err
 		}

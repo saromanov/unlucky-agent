@@ -1472,3 +1472,42 @@ func TestPerfectRejectsUnsupportedSandbox(t *testing.T) {
 		t.Fatalf("perfect must not restore the unused host copy, got %v", err)
 	}
 }
+
+func TestTreeBytesToleratesVanishingFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	last := filepath.Join(dir, "zz-last")
+	if err := os.WriteFile(last, make([]byte, 1<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	want := treeBytes(last)
+
+	stop, done := make(chan struct{}), make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+				name := filepath.Join(dir, fmt.Sprintf("tmp-%d", i%50))
+				_ = os.WriteFile(name, nil, 0o600)
+				_ = os.Remove(name)
+			}
+		}
+	}()
+
+	for range 3000 {
+		if got := treeBytes(dir); got < want {
+			t.Errorf("a vanished file truncated the measurement: %d < %d", got, want)
+
+			break
+		}
+	}
+
+	close(stop)
+	<-done
+}
