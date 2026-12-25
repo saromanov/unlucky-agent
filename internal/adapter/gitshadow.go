@@ -289,14 +289,14 @@ func stageRoot(r gitroot) ([]stagedEntry, []string, error) {
 }
 
 func copyReserved(r gitroot, reserved []string) error {
-	if len(reserved) == 0 {
-		return nil
-	}
-
 	keepRoot := filepath.Join(filepath.Dir(r.gitdir), "reserved", r.name)
 
 	if err := os.RemoveAll(keepRoot); err != nil {
 		return fmt.Errorf("reserved cleanup: %w", err)
+	}
+
+	if len(reserved) == 0 {
+		return nil
 	}
 
 	if err := os.MkdirAll(keepRoot, 0o755); err != nil {

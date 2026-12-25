@@ -397,3 +397,26 @@ func TestGitshadowNestedRepositoryKeepsSiblings(t *testing.T) {
 		}
 	}
 }
+
+func TestGitshadowForgetsRemovedRepository(t *testing.T) {
+	gitAvailable(t)
+
+	work, home, scratch := gitshadowFixture(t)
+	writeTree(t, work, map[string]string{"a.txt": "a\n", ".git/HEAD": "ref: refs/heads/main\n"})
+
+	req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+	mustCall(t, gitshadowCall, req)
+
+	if err := os.RemoveAll(filepath.Join(work, ".git")); err != nil {
+		t.Fatal(err)
+	}
+
+	ref := mustCall(t, gitshadowCall, req).Data["checkpoint"]
+
+	req.Op, req.Checkpoint = "restore", ref
+	mustCall(t, gitshadowCall, req)
+
+	if _, err := os.Stat(filepath.Join(work, ".git")); !os.IsNotExist(err) {
+		t.Fatalf("a repository deleted before the checkpoint must stay deleted, err=%v", err)
+	}
+}
