@@ -309,6 +309,8 @@ func checkpointLVM(lay *Layout, n int) error {
 		return fmt.Errorf("fssnapshot: lvcreate: %w: %s", err, out)
 	}
 
+	lay.Devices = append(lay.Devices, device)
+
 	mount := lvmSnapshotMount(lay, n)
 	if err := os.MkdirAll(mount, 0o755); err != nil {
 		return err
@@ -319,7 +321,6 @@ func checkpointLVM(lay *Layout, n int) error {
 	}
 
 	lay.Snapshots = append(lay.Snapshots, mount)
-	lay.Devices = append(lay.Devices, device)
 
 	return nil
 }
