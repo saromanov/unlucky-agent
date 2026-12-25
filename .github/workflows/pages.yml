@@ -56,7 +56,7 @@ jobs:
           mv site/wiki out/wiki
       - uses: actions/configure-pages@v5
         if: env.READY == 'yes'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: env.READY == 'yes'
         with:
           path: site
