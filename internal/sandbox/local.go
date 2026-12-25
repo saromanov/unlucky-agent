@@ -53,16 +53,33 @@ func (l *Local) env() []string {
 	}
 }
 
+func (l *Local) command(ctx context.Context, script string) *exec.Cmd {
+	cmd := execCommandContext(ctx, "sh", "-c", script)
+	cmd.Dir = l.work
+	cmd.Env = l.env()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+
+		return err
+	}
+
+	return cmd
+}
+
 // Exec runs the script as a host subprocess inside the staging work tree.
 func (l *Local) Exec(ctx context.Context, script string, timeout time.Duration) ([]byte, error) {
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := execCommandContext(cctx, "sh", "-c", script)
-	cmd.Dir = l.work
-	cmd.Env = l.env()
+	out, err := l.command(cctx, script).CombinedOutput()
+	if err != nil && errors.Is(cctx.Err(), context.DeadlineExceeded) {
+		return out, fmt.Errorf("timeout after %s: %w: %s", timeout, cctx.Err(), out)
+	}
 
-	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return out, fmt.Errorf("%w: %s", err, out)
 	}
@@ -76,10 +93,7 @@ func (l *Local) ExecInterrupt(ctx context.Context, script string, timeout, killA
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := execCommandContext(cctx, "sh", "-c", script)
-	cmd.Dir = l.work
-	cmd.Env = l.env()
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd := l.command(cctx, script)
 
 	var out bytes.Buffer
 
