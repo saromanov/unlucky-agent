@@ -31,7 +31,10 @@ func startAdapterRun(ctx context.Context, cfg Config, work, home, scratch string
 		return nil, err
 	}
 
-	if err := run.client.Prepare(ctx, work, home); err != nil {
+	callCtx, cancel := context.WithTimeout(ctx, cfg.Timeout)
+	defer cancel()
+
+	if err := run.client.Prepare(callCtx, work, home); err != nil {
 		run.Close()
 
 		return nil, err
@@ -86,10 +89,16 @@ func (a *adapterRun) start(ctx context.Context) error {
 }
 
 func (a *adapterRun) Checkpoint(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
+	defer cancel()
+
 	return a.client.Checkpoint(ctx, a.work, a.home, a.scratch)
 }
 
 func (a *adapterRun) Restore(ctx context.Context, preserve []string) error {
+	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
+	defer cancel()
+
 	return a.client.Restore(ctx, a.work, a.home, a.scratch, a.checkpoint, preserve)
 }
 
@@ -117,7 +126,7 @@ func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, k
 		return err
 	}
 
-	if err := a.client.Restore(ctx, a.work, a.home, a.scratch, a.checkpoint, nil); err != nil {
+	if err := a.Restore(ctx, nil); err != nil {
 		return err
 	}
 
