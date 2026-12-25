@@ -1454,3 +1454,21 @@ func TestConcurrentWriterSkipsWithoutFlock(t *testing.T) {
 		t.Fatalf("a concurrent writer without flock must be skipped: %s: %s", res.Verdict, res.Reason)
 	}
 }
+
+type remoteDriver struct {
+	sandbox.Driver
+}
+
+func (remoteDriver) Name() string { return "remote" }
+
+func TestPerfectRejectsUnsupportedSandbox(t *testing.T) {
+	_, err := Run(context.Background(), Config{
+		Scenario: loadScenario(t, "S15"),
+		Baseline: "perfect",
+		OutDir:   t.TempDir(),
+		Driver:   remoteDriver{sandbox.NewLocal()},
+	})
+	if err == nil || !strings.Contains(err.Error(), "not supported by sandbox remote") {
+		t.Fatalf("perfect must not restore the unused host copy, got %v", err)
+	}
+}

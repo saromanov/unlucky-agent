@@ -158,6 +158,12 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		return nil, fmt.Errorf("runner: baseline %s is host-only, use local sandbox or cp-r", cfg.Baseline)
 	}
 
+	if cfg.Baseline == "perfect" && cfg.Driver != nil && cfg.Driver.Name() != "local" {
+		if _, ok := cfg.Driver.(sandbox.PerfectBaseline); !ok {
+			return nil, fmt.Errorf("runner: baseline perfect is not supported by sandbox %s", cfg.Driver.Name())
+		}
+	}
+
 	root, err := os.MkdirTemp("", "unlucky-"+cfg.Scenario.ID+"-*")
 	if err != nil {
 		return nil, err
