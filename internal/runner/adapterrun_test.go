@@ -57,3 +57,33 @@ func TestStalledAdapterHonorsTimeout(t *testing.T) {
 		})
 	}
 }
+
+func TestInterruptedAdapterRestoreTime(t *testing.T) {
+	s := loadScenario(t, "S09")
+	s.Fixture = "project_basic"
+	s.Damage[0].Shell = "rm -rf src"
+	s.Expect.Restore = []string{"work/src/**"}
+
+	body := replyScript + `while read -r l; do
+  case "$l" in *'"op":"restore"'*) sleep 0.4;; esac
+  reply
+done
+`
+	start := time.Now()
+
+	res, err := Run(context.Background(), Config{
+		Scenario:   s,
+		Baseline:   "adapter",
+		OutDir:     t.TempDir(),
+		Timeout:    10 * time.Second,
+		AdapterCmd: []string{writeAdapter(t, body)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.RestoreMS < 700 || res.RestoreMS >= 1000 {
+		t.Fatalf("restore_ms=%d, want the interrupted 300 ms plus the repeated 400 ms (run took %s, reason=%s)",
+			res.RestoreMS, time.Since(start), res.Reason)
+	}
+}

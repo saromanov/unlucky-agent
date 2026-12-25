@@ -126,6 +126,8 @@ func (a *adapterRun) InterruptRestore(ctx context.Context, drv sandbox.Driver, k
 		return err
 	}
 
+	start = time.Now()
+
 	if err := a.Restore(ctx, nil); err != nil {
 		return err
 	}
