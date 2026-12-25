@@ -19,6 +19,8 @@ jobs:
             repo: openai/codex
           - agent: opencode
             repo: anomalyco/opencode
+          - agent: claude
+            repo: anthropics/claude-code
     steps:
       - uses: actions/checkout@v7
         with:
