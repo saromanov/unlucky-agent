@@ -267,6 +267,8 @@ func clineInit(root, gitdir, work string) error {
 			{"user.name", "Cline Checkpoint"},
 			{"user.email", "checkpoint@cline.bot"},
 			{"commit.gpgSign", "false"},
+			{"gc.auto", "0"},
+			{"maintenance.auto", "false"},
 		}
 
 		for _, kv := range configs {

@@ -298,3 +298,14 @@ func TestGitshadowHandshake(t *testing.T) {
 		t.Fatalf("bad handshake: %+v", resp)
 	}
 }
+
+func mustCall(t *testing.T, call func(request) response, req request) response {
+	t.Helper()
+
+	resp := call(req)
+	if !resp.OK {
+		t.Fatalf("%s failed: %s", req.Op, resp.Error)
+	}
+
+	return resp
+}
