@@ -7,7 +7,7 @@ All times are UTC. No scheduled task starts a paid agent session.
 | ci | PR, main, manual | Race tests, oracle controls, offline publication smoke test, matrix summaries and artifacts |
 | benchmark | Code changes on main, Monday 02:15, manual on main | Five strategies measured sequentially on one host. Scheduled and manual runs add S13 and S14. |
 | pages | Completed benchmark, documentation changes, manual | Leaderboard, per-result links, history, reviewed experiments and RSS |
-| agent-versions | Daily 04:35, manual | S19 and S20 helper logs, version timeline and draft Markdown artifacts |
+| agent-versions | Daily 04:35, manual | S19, S20 and Claude Code rewind logs, version timeline and draft Markdown artifacts |
 | documentation | PR, main, manual | Weekly index and S21 evidence checks, Wiki drafts and feed |
 | release | Version tag | Four checked archives, Linux amd64 smoke test and checksums |
 
@@ -30,6 +30,7 @@ Check Actions logs for errors before interpreting a change in coverage.
 
 The version watcher resolves stable GitHub releases to commits. It downloads the helper source
 and runs it on an ephemeral runner with read-only permissions and no provider credentials.
+Claude Code is checked as a released npm binary. A local scripted API replaces the provider.
 Unchanged confirmed results carry forward. Manual runs force a recheck. Each 30-day artifact
 contains the accumulated timeline from the previous artifact. A gap longer than retention can
 reset that timeline. A build or protocol mismatch yields UNVERIFIED. Review upstream changes

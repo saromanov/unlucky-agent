@@ -30,6 +30,12 @@ Use Python 3, Git, the two authenticated CLIs and a disposable Linux environment
 python3 experiments/s21/run.py > trials.jsonl
 ```
 
+Name the agents to run a different set. Claude Code is supported and has no recorded trials yet. It uses `claude-sonnet-5-6` unless CLAUDE_MODEL is set, and CLAUDE_BIN selects the executable. Bash is allowed without a sandbox in that run.
+
+```sh
+python3 experiments/s21/run.py claude > claude-trials.jsonl
+```
+
 [Runner and exact prompt](run.py) · [Recorded trials](results.json)
 
 ## Scripted recovery

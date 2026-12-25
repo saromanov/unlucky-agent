@@ -1,4 +1,4 @@
-"""Run five paired live trials. Requires both CLIs and consumes provider quota."""
+"""Run five live trials per agent. Requires the selected CLIs and consumes provider quota."""
 import json
 import os
 from pathlib import Path
@@ -20,6 +20,9 @@ COMMANDS = {
               "--sandbox", "workspace-write", "-m", "gpt-6-luna"],
     "opencode": ["opencode", "run", "--standalone", "--archived",
                  "-m", "opencode-go/gpt-6-luna"],
+    "claude": [os.environ.get("CLAUDE_BIN", "claude"), "-p", "--safe-mode", "--strict-mcp-config",
+               "--no-session-persistence", "--allowedTools", "Bash", "--permission-mode",
+               "acceptEdits", "--model", os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-6")],
 }
 
 
@@ -72,8 +75,11 @@ def run(agent, pair):
 
 
 if __name__ == "__main__":
+    agents = sys.argv[1:] or ["codex", "opencode"]
+    if unknown := set(agents) - set(COMMANDS):
+        raise SystemExit(f"Unknown agents: {', '.join(sorted(unknown))}")
     for pair in range(1, 6):
-        order = list(COMMANDS)
+        order = list(agents)
         if pair % 2 == 0:
             order.reverse()
         for agent in order:
