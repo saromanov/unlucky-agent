@@ -49,10 +49,15 @@ type Client struct {
 	tail       *tailBuffer
 	info       Info
 	closed     bool
+	waitOnce   sync.Once
+	waitDone   chan struct{}
+	waitErr    error
 }
 
 func Start(ctx context.Context, name string, args []string, env []string, log io.Writer) (*Client, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = closeTimeout
+
 	if env != nil {
 		cmd.Env = env
 	}
@@ -85,11 +90,14 @@ func Start(ctx context.Context, name string, args []string, env []string, log io
 		stdout:     bufio.NewReader(stdout),
 		stdoutPipe: stdout,
 		tail:       tail,
+		waitDone:   make(chan struct{}),
 	}
 
 	info, err := c.handshake(ctx)
 	if err != nil {
+		_ = c.stdin.Close()
 		_ = c.kill()
+		<-c.wait()
 
 		return nil, err
 	}
@@ -210,18 +218,25 @@ func (c *Client) Close() error {
 
 	_ = c.stdin.Close()
 
-	done := make(chan error, 1)
-
-	go func() { done <- c.cmd.Wait() }()
-
 	select {
 	case <-ctx.Done():
 		_ = c.kill()
 
 		return ctx.Err()
-	case err := <-done:
-		return err
+	case <-c.wait():
+		return c.waitErr
 	}
+}
+
+func (c *Client) wait() <-chan struct{} {
+	c.waitOnce.Do(func() {
+		go func() {
+			c.waitErr = c.cmd.Wait()
+			close(c.waitDone)
+		}()
+	})
+
+	return c.waitDone
 }
 
 func (c *Client) call(ctx context.Context, req request) (response, error) {
@@ -255,6 +270,7 @@ func (c *Client) call(ctx context.Context, req request) (response, error) {
 	case result := <-read:
 		if result.err != nil {
 			_ = c.kill()
+			<-c.wait()
 
 			return response{}, fmt.Errorf("adapter %s: %w%s", req.Op, result.err, c.stderrSuffix())
 		}
