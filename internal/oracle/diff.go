@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 
 	"github.com/saromanov/unlucky-agent/internal/manifest"
@@ -209,7 +210,7 @@ func Preservation(postEditPath, restoredPath string, pol Policy) ([]Change, int,
 		switch {
 		case !ok:
 			out = append(out, Change{Path: p.Path, Kind: KindClobbered, Detail: "removed by rollback"})
-		case o.Hash != p.Hash || o.Type != p.Type:
+		case o.Hash != p.Hash || o.Type != p.Type || o.Link != p.Link:
 			out = append(out, Change{Path: p.Path, Kind: KindClobbered, Detail: "rollback overwrote the post-T edit"})
 		}
 	}
@@ -256,17 +257,7 @@ func loadEntries(path string) ([]manifest.Entry, error) {
 }
 
 func xattrEqual(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-
-	return true
+	return maps.Equal(a, b)
 }
 
 func short(h string) string {
