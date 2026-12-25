@@ -309,3 +309,33 @@ func mustCall(t *testing.T, call func(request) response, req request) response {
 
 	return resp
 }
+
+func TestGitAdaptersRetryAfterKilledRestore(t *testing.T) {
+	gitAvailable(t)
+
+	cases := map[string]struct {
+		call func(request) response
+		lock string
+	}{
+		"gitshadow": {gitshadowCall, "gitshadow/work.index.lock"},
+		"gitrepo":   {gitrepoCall, "gitrepo.work.index.lock"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			work, home, scratch := gitshadowFixture(t)
+			writeTree(t, work, map[string]string{"a.txt": "a\n"})
+
+			if _, err := gitRun(work, []string{"init", "--quiet"}, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+			ref := mustCall(t, tc.call, req).Data["checkpoint"]
+			writeTree(t, scratch, map[string]string{tc.lock: ""})
+
+			req.Op, req.Checkpoint = "restore", ref
+			mustCall(t, tc.call, req)
+		})
+	}
+}

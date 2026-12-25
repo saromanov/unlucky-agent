@@ -661,6 +661,10 @@ func restoreRoot(r gitroot, sha string, keepDir string, preserve []string) error
 		return fmt.Errorf("wipe: %w", err)
 	}
 
+	if err := os.Remove(r.index + ".lock"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stale index lock: %w", err)
+	}
+
 	if _, err := gitRun(r.root, []string{"read-tree", sha}, envFor(r)); err != nil {
 		return fmt.Errorf("read-tree: %w", err)
 	}

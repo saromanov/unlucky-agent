@@ -4,18 +4,22 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"sync"
+	"syscall"
 	"time"
 )
 
 const (
-	callTimeout   = 5 * time.Second
 	closeTimeout  = 5 * time.Second
 	stderrTailMax = 4096
 )
+
+var handshakeTimeout = 30 * time.Second
 
 type tailBuffer struct {
 	mu   sync.Mutex
@@ -57,6 +61,8 @@ type Client struct {
 func Start(ctx context.Context, name string, args []string, env []string, log io.Writer) (*Client, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.WaitDelay = closeTimeout
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return killGroup(cmd) }
 
 	if env != nil {
 		cmd.Env = env
@@ -93,7 +99,10 @@ func Start(ctx context.Context, name string, args []string, env []string, log io
 		waitDone:   make(chan struct{}),
 	}
 
-	info, err := c.handshake(ctx)
+	handshakeCtx, cancel := context.WithTimeout(ctx, handshakeTimeout)
+	defer cancel()
+
+	info, err := c.handshake(handshakeCtx)
 	if err != nil {
 		_ = c.stdin.Close()
 		_ = c.kill()
@@ -298,5 +307,14 @@ func (c *Client) kill() error {
 		return nil
 	}
 
-	return c.cmd.Process.Kill()
+	return killGroup(c.cmd)
+}
+
+func killGroup(cmd *exec.Cmd) error {
+	err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
+	}
+
+	return err
 }

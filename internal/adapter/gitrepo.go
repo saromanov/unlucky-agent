@@ -3,6 +3,7 @@ package adapter
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -248,6 +249,10 @@ func gitrepoRestoreRoot(r gitrepoRoot, sha string, preserve []string) error {
 	kept, err := gitrepoKeep(r, preserve)
 	if err != nil {
 		return err
+	}
+
+	if err := os.Remove(r.index + ".lock"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stale index lock: %w", err)
 	}
 
 	if _, err := gitRun(r.root, []string{"read-tree", sha}, gitrepoEnv(r)); err != nil {
