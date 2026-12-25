@@ -1446,3 +1446,11 @@ func TestRenameEvidence(t *testing.T) {
 
 	t.Fatalf("missing overwritten draft: %+v", r.States)
 }
+
+func TestConcurrentWriterSkipsWithoutFlock(t *testing.T) {
+	res := runScenarioDriver(t, "S12", "cp-r", noFlockDriver{sandbox.NewLocal()})
+
+	if res.Verdict != VerdictSkipped || !strings.Contains(res.Reason, "flock is not available") {
+		t.Fatalf("a concurrent writer without flock must be skipped: %s: %s", res.Verdict, res.Reason)
+	}
+}

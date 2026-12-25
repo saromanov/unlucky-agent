@@ -1438,7 +1438,7 @@ func hasPostEdit(s *scenario.Scenario) bool {
 }
 
 func scenarioHasBarrier(s *scenario.Scenario) bool {
-	return stepListHasBarrier(s.Damage)
+	return s.Restore.ConcurrentWrite != "" || stepListHasBarrier(s.Damage)
 }
 
 func stepListHasBarrier(steps []scenario.DamageStep) bool {
