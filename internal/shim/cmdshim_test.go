@@ -249,6 +249,7 @@ func TestCmdshimJournalKeepsParallelRecordsApart(t *testing.T) {
 	start := func(step, script string) *exec.Cmd {
 		cmd := exec.Command(filepath.Join(dir, BinPath()), "exec")
 		cmd.Dir = dir
+
 		cmd.Env = append(os.Environ(), "UNLUCKY_STEP="+step)
 		cmd.Stdin = strings.NewReader(script)
 

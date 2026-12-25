@@ -404,10 +404,12 @@ func TestClineDisablesBackgroundMaintenance(t *testing.T) {
 	writeTree(t, work, map[string]string{"a.txt": "a\n"})
 	mustCall(t, clineCall, request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch})
 
-	_, gitdir, _, _, err := clinePaths(scratch, work)
-	if err != nil {
-		t.Fatal(err)
+	matches, err := filepath.Glob(filepath.Join(scratch, "cline", "checkpoints", "*", ".git"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("shadow repositories=%v err=%v", matches, err)
 	}
+
+	gitdir := matches[0]
 
 	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
 		got, err := clineGit(gitdir, "", []string{"config", "--get", key})

@@ -345,10 +345,11 @@ func TestGitAdaptersKeepLeadingSpaceNames(t *testing.T) {
 
 	calls := map[string]func(request) response{"gitshadow": gitshadowCall, "gitrepo": gitrepoCall}
 
-	for name, call := range calls {
-		t.Run(name, func(t *testing.T) {
+	for adapterName, call := range calls {
+		t.Run(adapterName, func(t *testing.T) {
 			work, home, scratch := gitshadowFixture(t)
-			writeTree(t, work, map[string]string{" lead.txt": "spaced\n", "z.txt": "z\n"})
+			name := " " + "lead.txt"
+			writeTree(t, work, map[string]string{name: "spaced\n", "z.txt": "z\n"})
 
 			if _, err := gitRun(work, []string{"init", "--quiet"}, nil); err != nil {
 				t.Fatal(err)
@@ -360,7 +361,7 @@ func TestGitAdaptersKeepLeadingSpaceNames(t *testing.T) {
 			req.Op, req.Checkpoint = "restore", ref
 			mustCall(t, call, req)
 
-			if got := mustRead(t, filepath.Join(work, " lead.txt")); got != "spaced\n" {
+			if got := mustRead(t, filepath.Join(work, name)); got != "spaced\n" {
 				t.Fatalf("content=%q", got)
 			}
 		})
