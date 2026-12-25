@@ -366,3 +366,34 @@ func TestGitAdaptersKeepLeadingSpaceNames(t *testing.T) {
 		})
 	}
 }
+
+func TestGitshadowNestedRepositoryKeepsSiblings(t *testing.T) {
+	gitAvailable(t)
+
+	work, home, scratch := gitshadowFixture(t)
+	writeTree(t, work, map[string]string{
+		"vendor/lib/code.go":   "package lib\n",
+		"vendor/lib/.git/HEAD": "ref: refs/heads/main\n",
+		"vendor/other.txt":     "other\n",
+	})
+
+	req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+	ref := mustCall(t, gitshadowCall, req).Data["checkpoint"]
+
+	if err := os.RemoveAll(filepath.Join(work, "vendor")); err != nil {
+		t.Fatal(err)
+	}
+
+	req.Op, req.Checkpoint = "restore", ref
+	mustCall(t, gitshadowCall, req)
+
+	for path, want := range map[string]string{
+		"vendor/lib/code.go":   "package lib\n",
+		"vendor/lib/.git/HEAD": "ref: refs/heads/main\n",
+		"vendor/other.txt":     "other\n",
+	} {
+		if got := mustRead(t, filepath.Join(work, path)); got != want {
+			t.Fatalf("%s=%q, want %q", path, got, want)
+		}
+	}
+}
