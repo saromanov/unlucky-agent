@@ -340,7 +340,7 @@ func gitrepoKeep(r gitrepoRoot, preserve []string) ([]string, error) {
 }
 
 func gitrepoPrune(r gitrepoRoot, sha string, keep map[string]bool) error {
-	out, err := gitRun("", []string{"--git-dir", r.gitdir, "ls-tree", "-r", "-t", "-z", "--name-only", sha}, nil)
+	out, err := gitRunRaw("", []string{"--git-dir", r.gitdir, "ls-tree", "-r", "-t", "-z", "--name-only", sha}, nil)
 	if err != nil {
 		return fmt.Errorf("ls-tree: %w", err)
 	}

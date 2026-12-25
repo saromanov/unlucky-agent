@@ -339,3 +339,30 @@ func TestGitAdaptersRetryAfterKilledRestore(t *testing.T) {
 		})
 	}
 }
+
+func TestGitAdaptersKeepLeadingSpaceNames(t *testing.T) {
+	gitAvailable(t)
+
+	calls := map[string]func(request) response{"gitshadow": gitshadowCall, "gitrepo": gitrepoCall}
+
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			work, home, scratch := gitshadowFixture(t)
+			writeTree(t, work, map[string]string{" lead.txt": "spaced\n", "z.txt": "z\n"})
+
+			if _, err := gitRun(work, []string{"init", "--quiet"}, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			req := request{Op: "checkpoint", Work: work, Home: home, Scratch: scratch}
+			ref := mustCall(t, call, req).Data["checkpoint"]
+
+			req.Op, req.Checkpoint = "restore", ref
+			mustCall(t, call, req)
+
+			if got := mustRead(t, filepath.Join(work, " lead.txt")); got != "spaced\n" {
+				t.Fatalf("content=%q", got)
+			}
+		})
+	}
+}

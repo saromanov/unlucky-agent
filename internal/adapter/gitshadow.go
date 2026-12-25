@@ -363,7 +363,7 @@ func reservedNames(r gitroot) []string {
 }
 
 func pruneExtras(r gitroot, skip map[string]bool) error {
-	out, err := gitRun(r.root, []string{"ls-files", "-z"}, envFor(r))
+	out, err := gitRunRaw(r.root, []string{"ls-files", "-z"}, envFor(r))
 	if err != nil {
 		return fmt.Errorf("ls-files: %w", err)
 	}
@@ -553,6 +553,12 @@ func envFor(r gitroot) []string {
 }
 
 func gitRun(dir string, args []string, extraEnv []string) (string, error) {
+	out, err := gitRunRaw(dir, args, extraEnv)
+
+	return strings.TrimSpace(out), err
+}
+
+func gitRunRaw(dir string, args []string, extraEnv []string) (string, error) {
 	full := append([]string{
 		"-c", "core.autocrlf=false",
 		"-c", "core.filemode=true",
@@ -574,7 +580,7 @@ func gitRun(dir string, args []string, extraEnv []string) (string, error) {
 		return "", err
 	}
 
-	return strings.TrimSpace(string(out)), nil
+	return string(out), nil
 }
 
 func gitshadowRestore(req request) response {
